@@ -1,22 +1,23 @@
 # Map pins (SVG)
 
-Flat, Apple-Maps-style location pins. All pins share one balloon shape and
-differ only by a white glyph and a fill color. Rendered on the map by
-`MapView.svelte` as MapLibre images (`pin-<kind>`).
+Paper-style location pins matching the swiss theme: white balloon with a
+black hairline border and a colored glyph. All pins share one balloon shape
+and differ only by a glyph color. Rendered on the map by `MapView.svelte` as
+MapLibre images (`pin-<kind>`).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `PinShape.ts` | Shared balloon path, `PIN_VIEWBOX`, `PIN_PIXEL_RATIO`, `createPinSVG(color, glyph)` |
-| `DefaultPinSVG.ts` … `PartyPinSVG.ts` | One file per kind; each returns `createPinSVG(color, glyphMarkup)` |
-| `LabelBackground.ts` | White nine-patch pill stretched around the pin's place label (ADR 0008) |
+| `PinShape.ts` | Shared balloon path, `PIN_VIEWBOX`, `PIN_PIXEL_RATIO`, `createPinSVG(color, glyph)` — white fill, `#111` 2px border, `color` is the glyph color |
+| `DefaultPinSVG.ts` … `PartyPinSVG.ts` | One file per kind; each returns `createPinSVG(color, glyphMarkup)` — glyph in the kind color, detail shapes in white |
+| `LabelBackground.ts` | White bordered nine-patch pill stretched around the pin's place label (ADR 0008) |
 | `index.ts` | `PIN_COLORS` palette, `pinSVGs` registry, re-exports `PIN_PIXEL_RATIO` |
 | `MapView.svelte` | Loads blobs as `Image`s → `map.addImage('pin-' + name, img, { pixelRatio: 2 })`; maps `kind` → image in the `icon-image` `match` expression |
 
 ## Shape geometry (PinShape.ts)
 
-ViewBox `0 0 44 52`, tip at the bottom: `icon-anchor: bottom` pins the tip to
+ViewBox `0 0 44 53`, tip at the bottom: `icon-anchor: bottom` pins the tip to
 the event coordinate, so **the tip must stay at the bottom of the viewBox**
 (≤ 0.5 px slack) or every pin will float above its real location.
 
@@ -31,11 +32,14 @@ round body and the tail:
 - Tip: rounded by a quadratic cap `Q22 53` between `(23.4, 50.9)` and
   `(20.6, 50.9)` — keep it if you want the blunt tip; remove the `Q` and join
   the curves at a single point for a sharp tip.
+- The `#111` border is 1.5px wide: the geometry bottoms at ~51.95 and the
+  stroke reaches ~52.7, which is why the viewBox is 53 tall (and not 52).
 
 ## Glyph rules
 
-- White (`#fff`) on the solid color; details inside the glyph use the pin
-  color (stripes, eyes, mouth).
+- The glyph is drawn in the pin color on the white paper; detail shapes cut
+  into it (stripes, eyes, mouth, film perforations) are white — the paper
+  showing through.
 - Optical centering around `(22, 21)`, kept within ~13 px of that point.
   Asymmetric glyphs (flag, popper) are shifted so their visual mass — not
   their bounding box — sits at the center.
@@ -43,13 +47,13 @@ round body and the tail:
   `glyphScale` zooms about the body center, `glyphDx` shifts horizontally
   (e.g. concert `1.1, -1`, party `1.2`).
 - One or two simple filled shapes max; SF-Symbols-like, flat, no strokes
-  except for deliberate line details (theater smile).
+  except for deliberate line details.
 
 ## Palette
 
-Apple system colors in `index.ts` (`PIN_COLORS`), all high-contrast with
-white glyphs. Adding a kind: new `XxxPinSVG.ts` + entry in `pinSVGs` +
-`match` arm in `MapView.svelte` (`'xxx', 'pin-xxx'`).
+Apple system colors in `index.ts` (`PIN_COLORS`), chosen to stay
+high-contrast on the white paper. Adding a kind: new `XxxPinSVG.ts` + entry
+in `pinSVGs` + `match` arm in `MapView.svelte` (`'xxx', 'pin-xxx'`).
 
 ## Retina crispness
 

@@ -32,6 +32,7 @@
   import { metadata } from '$lib/metadata.js';
   import { parseViewState, routerState, writeViewState } from '$lib/utils/viewState';
   import { afterNavigate, pushState, replaceState } from '$app/navigation';
+  import { base } from '$app/paths';
 
   // The shared filter state is created by /map's +page and passed down, so
   // the chrome components can share it with the landing pickers.
@@ -52,10 +53,13 @@
     : [2.4, 46.6];
   const initialZoom = initialView.zoom ?? (window.innerWidth < 768 ? 4.5 : 5.5);
 
-  // Basemap by theme, read once at init — no live swap when it changes
+  // Basemap by theme, read once at init — no live swap when it changes.
+  // The swiss style is a vendored Positron variant (ui/static/basemaps/)
+  // with small red nods to the theme color: water washes toward a pale
+  // rose-grey and boundaries become threads of #e30613.
   const basemapStyle = theme.legacy
     ? 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json'
-    : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+    : `${base}/basemaps/positron-swiss.json`;
   let geoJsonData = $state(pinsToGeoJSON([]));
   let initialized = $state(false);
   let place = $state<Place>({});
@@ -718,7 +722,6 @@
     padding: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    /* paints over the tip's tucked half (the diamond slides under the card) */
     z-index: 1;
   }
 
@@ -743,38 +746,49 @@
     border-right-color: transparent !important;
   }
 
-  /* Swiss theme: the border-triangle becomes a rotated square — a plain
-     white diamond to match the flat borderless card. Tucked under the card
-     so no seam shows; the outer margin keeps the diamond's visual tip (which
-     reaches past the rotated layout box) on the pin. */
+  /* Swiss theme: the border-triangle becomes a rotated square — a white
+     diamond matching the bordered card. It stacks ABOVE the card (z-index 2
+     vs the content's 1): its white fill masks the card's border segment it
+     overlaps, and only its two exposed edges carry the #111 outline, so the
+     card + tip read as one continuous paper outline (popover-arrow trick).
+     The outer margin keeps the diamond's visual tip (which reaches past the
+     rotated layout box) on the pin. */
   .map-container:not(.legacy) :global(.maplibregl-popup-tip) {
-    border: none !important;
+    border: 1px solid transparent !important;
     background: #fff;
     width: 12px;
     height: 12px;
     transform: rotate(45deg);
     box-shadow: none;
-    z-index: 0;
+    z-index: 2;
   }
 
   .map-container:not(.legacy) :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
     margin-top: -6px;
     margin-bottom: 2.5px;
+    border-right-color: #111 !important;
+    border-bottom-color: #111 !important;
   }
 
   .map-container:not(.legacy) :global(.maplibregl-popup-anchor-top .maplibregl-popup-tip) {
     margin-bottom: -6px;
     margin-top: 2.5px;
+    border-left-color: #111 !important;
+    border-top-color: #111 !important;
   }
 
   .map-container:not(.legacy) :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
     margin-right: -6px;
     margin-left: 2.5px;
+    border-bottom-color: #111 !important;
+    border-left-color: #111 !important;
   }
 
   .map-container:not(.legacy) :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
     margin-left: -6px;
     margin-right: 2.5px;
+    border-top-color: #111 !important;
+    border-right-color: #111 !important;
   }
 
   :global(.maplibregl-marker) {

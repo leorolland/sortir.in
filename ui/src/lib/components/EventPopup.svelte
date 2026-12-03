@@ -274,13 +274,13 @@
 
   /* ── Swiss base layer ──────────────────────────────────────────────── */
 
-  /* Card (the FloatingPanel root): flat white sheet, no outline and no
-     shadow — the map around it provides the separation */
+  /* Card (the FloatingPanel root): flat white sheet on paper — a fine #111
+     outline matches the pins; no shadow, the map provides the separation */
   :global(.maplibregl-popup-content .floating-panel.dynamic-panel) {
     background: #fff;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    border: none;
+    border: 1px solid #111;
     border-radius: 0;
     box-shadow: none;
     color: #111;
@@ -496,12 +496,12 @@
   :global(.maplibregl-popup-content .dynamic-panel .event-card) {
     border: 1px solid #111;
     border-radius: 0;
-    box-shadow: 4px 4px 0 #111;
+    box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.12);
   }
 
   :global(.maplibregl-popup-content .dynamic-panel .event-card:hover) {
     transform: none;
-    box-shadow: 4px 4px 0 #e30613;
+    box-shadow: 3px 3px 0 rgba(17, 17, 17, 0.12);
   }
 
   :global(.maplibregl-popup-content .dynamic-panel .event-image) {
@@ -523,26 +523,34 @@
   }
 
   :global(.maplibregl-popup-content .dynamic-panel .status) {
+    background: none;
+    padding: 0;
     border-radius: 0;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    font-size: 12px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: #111;
+    white-space: nowrap;
   }
 
   :global(.maplibregl-popup-content .dynamic-panel .status-ongoing) {
-    background-color: #e30613;
-    color: #fff;
+    background: none;
+    color: #e30613;
   }
 
   :global(.maplibregl-popup-content .dynamic-panel .status-ended) {
-    background-color: #111;
-    color: #fff;
+    background: none;
+    color: #111;
   }
 
   :global(.maplibregl-popup-content .dynamic-panel .status-upcoming) {
-    background-color: #fff;
-    color: #e30613;
-    box-shadow: inset 0 0 0 1px #e30613;
+    background: none;
+    color: #111;
+    box-shadow: none;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .status-dot) {
+    display: none;
   }
 
   :global(.maplibregl-popup-content .dynamic-panel .event-price) {
@@ -822,10 +830,18 @@
   }
 
   :global(.maplibregl-popup-content .dynamic-panel.legacy .status) {
+    background-color: #fff;
+    padding: 2px 6px;
     border-radius: 4px;
     font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: normal;
     text-transform: none;
     letter-spacing: normal;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .status-dot) {
+    display: inline;
   }
 
   :global(.maplibregl-popup-content .dynamic-panel.legacy .status-ongoing) {

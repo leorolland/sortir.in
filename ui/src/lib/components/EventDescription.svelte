@@ -87,7 +87,7 @@
     </div>
   {/if}
   <div class="event-info">
-    <div class="status {statusClass}">{#if statusClass === "status-ongoing"}🔴{/if}{timeStatus}</div>
+    <div class="status {statusClass}">{#if statusClass === "status-ongoing"}<span class="status-dot">🔴</span>{/if}{timeStatus}</div>
     {#if event.price !== undefined && event.price_currency}
       <a
         href={event.source}

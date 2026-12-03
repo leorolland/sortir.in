@@ -16,7 +16,7 @@ const LABEL_BG_CORNER = 16;
 
 export function createLabelBackgroundSVG(): string {
 	return `<svg width="${LABEL_BG_WIDTH}" height="${LABEL_BG_HEIGHT}" viewBox="0 0 ${LABEL_BG_WIDTH} ${LABEL_BG_HEIGHT}" xmlns="http://www.w3.org/2000/svg">
-  <rect width="${LABEL_BG_WIDTH}" height="${LABEL_BG_HEIGHT}" rx="${LABEL_BG_CORNER}" fill="#fff"/>
+  <rect x="1" y="1" width="${LABEL_BG_WIDTH - 2}" height="${LABEL_BG_HEIGHT - 2}" rx="${LABEL_BG_CORNER}" fill="#fff" stroke="#111" stroke-width="1.5"/>
 </svg>`;
 }
 
