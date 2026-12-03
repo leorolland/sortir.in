@@ -2,10 +2,16 @@
   import { kindFilters } from "$lib/stores/filters";
   import { CATEGORIES } from "$lib/utils/categories";
   import { parseDayString, toDayString } from "$lib/utils/dateUtils";
+  import { searchCities, type CityResult } from "$lib/utils/geocode";
   import { kindLabel } from "$lib/utils/kinds";
-  import { CITIES, type FilterState } from "./filter-state.svelte";
+  import { AROUND_RADIUS_KM, type FilterState } from "./filter-state.svelte";
 
-  let { state }: { state: FilterState } = $props();
+  let {
+    filters,
+    // called after a city pick — surfaces that host the tray can fold
+    // themselves to reveal what the filter acts on
+    onPicked,
+  }: { filters: FilterState; onPicked?: () => void } = $props();
 
   const editorLabel = {
     quoi: "Je cherche",
@@ -16,37 +22,100 @@
   function rank(index: number): string {
     return String(index + 1).padStart(2, "0");
   }
+
+  function focusOnMount(node: HTMLElement) {
+    node.focus();
+  }
+
+  let query = $state("");
+  let results = $state<CityResult[]>([]);
+  let searching = $state(false);
+  let searchRun = 0;
+
+  // Debounced full-text city search; the run counter discards stale
+  // responses landing after a newer query
+  $effect(() => {
+    const trimmed = query.trim();
+    searchRun += 1;
+    const run = searchRun;
+    if (trimmed === "") {
+      results = [];
+      searching = false;
+      return;
+    }
+    searching = true;
+    const timer = setTimeout(async () => {
+      const near = filters.viewing
+        ? { lat: filters.viewing.lat, lon: filters.viewing.lon }
+        : undefined;
+      const found = await searchCities(trimmed, { near });
+      if (run !== searchRun) return;
+      results = found;
+      searching = false;
+    }, 250);
+    return () => clearTimeout(timer);
+  });
+
+  function pickResult(city: CityResult) {
+    filters.pickCity({
+      name: city.name,
+      lat: city.lat,
+      lon: city.lon,
+      radius: AROUND_RADIUS_KM,
+    });
+    onPicked?.();
+  }
+
+  // Arrow navigation inside the editors: up/down move focus across the
+  // visible options (wrapping at both ends), Enter activates natively.
+  // The date field keeps its native arrow behavior (day stepping).
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      filters.pickedCategoryId = null;
+      filters.openEditor = null;
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+
+    const target = event.target as HTMLElement | null;
+    if (target instanceof HTMLInputElement && target.type === "date") return;
+    const list = target?.closest(".editor-list");
+    if (!list || !target) return;
+
+    const items = Array.from(
+      list.querySelectorAll<HTMLElement>("button, input[type='text']"),
+    );
+    const index = items.indexOf(target);
+    if (index === -1) return;
+
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? index + 1 : index - 1;
+    items[(next + items.length) % items.length].focus();
+  }
 </script>
 
-<svelte:window
-  onkeydown={(event) => {
-    if (event.key === "Escape") {
-      state.pickedCategoryId = null;
-      state.openEditor = null;
-    }
-  }}
-/>
+<svelte:window onkeydown={onKeydown} />
 
-{#if state.openEditor}
+{#if filters.openEditor}
   <div class="editor">
     <header class="editor-head">
       <span class="logo-mini">sortir<span class="logo-dot">.in</span></span>
     </header>
 
-    <p class="prompt">{editorLabel[state.openEditor]}<span class="logo-dot">&nbsp;:</span></p>
+    <p class="prompt">{editorLabel[filters.openEditor]}<span class="logo-dot">&nbsp;:</span></p>
 
     <div class="editor-list">
-      {#if state.openEditor === "quoi"}
-        {#if state.pickedCategory}
-          <button type="button" class="back-btn" onclick={() => (state.pickedCategoryId = null)}>
-            ← {state.pickedCategory.name}
+      {#if filters.openEditor === "quoi"}
+        {#if filters.pickedCategory}
+          <button type="button" class="back-btn" onclick={() => (filters.pickedCategoryId = null)}>
+            ← {filters.pickedCategory.name}
           </button>
-          {#each state.pickedCategory.kinds as kind, index}
+          {#each filters.pickedCategory.kinds as kind, index}
             <button
               type="button"
               class="option"
               class:on={$kindFilters.length === 1 && $kindFilters[0] === kind}
-              onclick={() => state.pickKind(kind)}
+              onclick={() => filters.pickKind(kind)}
             >
               <span class="option-rank">{rank(index)}</span>
               {kindLabel(kind)}
@@ -55,8 +124,8 @@
           <button
             type="button"
             class="option notice"
-            class:on={state.isCategoryActive(state.pickedCategory!)}
-            onclick={() => state.pickWholeCategory(state.pickedCategory!)}
+            class:on={filters.isCategoryActive(filters.pickedCategory!)}
+            onclick={() => filters.pickWholeCategory(filters.pickedCategory!)}
           >
             Voir tout
           </button>
@@ -65,8 +134,8 @@
             <button
               type="button"
               class="option"
-              class:on={state.isCategoryActive(category)}
-              onclick={() => state.pickCategory(category)}
+              class:on={filters.isCategoryActive(category)}
+              onclick={() => filters.pickCategory(category)}
             >
               <span class="option-rank">{rank(index)}</span>
               {category.name}
@@ -76,18 +145,18 @@
             type="button"
             class="option notice"
             class:on={$kindFilters.length === 0}
-            onclick={() => state.pickEverything()}
+            onclick={() => filters.pickEverything()}
           >
             n'importe quoi
           </button>
         {/if}
-      {:else if state.openEditor === "quand"}
-        {#each state.rangeOptions as option, index}
+      {:else if filters.openEditor === "quand"}
+        {#each filters.rangeOptions as option, index}
           <button
             type="button"
             class="option"
-            class:on={!state.dayMode && state.range === option.id}
-            onclick={() => state.pickRange(option.id)}
+            class:on={!filters.dayMode && filters.range === option.id}
+            onclick={() => filters.pickRange(option.id)}
           >
             <span class="option-rank">{rank(index)}</span>
             {option.label}
@@ -96,64 +165,72 @@
         <button
           type="button"
           class="option"
-          class:on={state.dayMode}
+          class:on={filters.dayMode}
           onclick={() => {
-            state.dayMode = true;
-            if (!state.pickedDay) state.pickedDay = parseDayString(state.todayString);
+            filters.dayMode = true;
+            if (!filters.pickedDay) filters.pickedDay = parseDayString(filters.todayString);
           }}
         >
-          <span class="option-rank">{rank(state.rangeOptions.length)}</span>
+          <span class="option-rank">{rank(filters.rangeOptions.length)}</span>
           Une date
         </button>
-        {#if state.dayMode}
+        {#if filters.dayMode}
           <input
             class="field-input"
             type="date"
-            min={state.todayString}
-            max={state.maxDayString}
-            value={state.pickedDay ? toDayString(state.pickedDay) : state.todayString}
+            min={filters.todayString}
+            max={filters.maxDayString}
+            value={filters.pickedDay ? toDayString(filters.pickedDay) : filters.todayString}
             oninput={(event) => {
               const parsed = parseDayString((event.target as HTMLInputElement).value);
-              if (parsed) state.pickDay(parsed);
+              if (parsed) filters.pickDay(parsed);
             }}
           />
-          <button type="button" class="option notice" onclick={() => state.pickDay(null)}>
+          <button type="button" class="option notice" onclick={() => filters.pickDay(null)}>
             Effacer la date
           </button>
         {/if}
       {:else}
+        <input
+          class="field-input"
+          type="text"
+          aria-label="Rechercher une ville"
+          placeholder="Paris, Rennes, Genève…"
+          bind:value={query}
+          use:focusOnMount
+          onkeydown={(event) => {
+            if (event.key === "Enter" && results.length > 0) {
+              pickResult(results[0]);
+            }
+          }}
+        />
         <button
           type="button"
-          class="option"
-          class:on={state.where.type === "around"}
-          onclick={() => state.locate()}
+          class="option notice"
+          class:on={filters.where.type === "around"}
+          onclick={() => filters.locate(onPicked)}
         >
-          <span class="option-rank">{rank(0)}</span>
-          Près de chez moi
+          {filters.locating ? "Localisation…" : "Utiliser ma localisation"}
         </button>
-        <button
-          type="button"
-          class="option"
-          class:on={state.where.type === "france"}
-          onclick={() => state.pickFrance()}
-        >
-          <span class="option-rank">{rank(1)}</span>
-          France entière
-        </button>
-        {#each CITIES as city, index}
-          <button
-            type="button"
-            class="option"
-            class:on={state.where.type === "city" && state.where.name === city.name}
-            onclick={() => state.pickCity(city)}
-          >
-            <span class="option-rank">{rank(index + 2)}</span>
+        {#if filters.locateError}
+          <p class="search-note error">{filters.locateError}</p>
+        {/if}
+        {#if searching}
+          <p class="search-note">Recherche…</p>
+        {:else if query.trim() === ""}
+          <p class="search-note">Villes, bourgs et villages d'Europe</p>
+        {:else if results.length === 0}
+          <p class="search-note">Aucune ville trouvée</p>
+        {/if}
+        {#each results as city, index}
+          <button type="button" class="option" onclick={() => pickResult(city)}>
+            <span class="option-rank">{rank(index)}</span>
             {city.name}
+            <span class="option-sub"
+              >{city.admin ? `${city.admin} · ` : ""}{city.country}</span
+            >
           </button>
         {/each}
-        {#if state.locateError}
-          <p class="error-note">{state.locateError}</p>
-        {/if}
       {/if}
     </div>
 
@@ -161,8 +238,8 @@
       type="button"
       class="close-btn"
       onclick={() => {
-        state.pickedCategoryId = null;
-        state.openEditor = null;
+        filters.pickedCategoryId = null;
+        filters.openEditor = null;
       }}
     >
       ← Fermer
@@ -170,27 +247,27 @@
   </div>
 {:else}
   <div class="sheet">
-    <button type="button" class="entry" onclick={() => state.toggleEditor("quoi")}>
+    <button type="button" class="entry" onclick={() => filters.toggleEditor("quoi")}>
       <span class="rank">01</span>
       <span class="core">
         <span class="tag">Je cherche</span>
-        <span class="value">{state.whatPhrase}</span>
+        <span class="value">{filters.whatPhrase}</span>
       </span>
       <span class="toggle" aria-hidden="true">+</span>
     </button>
-    <button type="button" class="entry" onclick={() => state.toggleEditor("quand")}>
+    <button type="button" class="entry" onclick={() => filters.toggleEditor("quand")}>
       <span class="rank">02</span>
       <span class="core">
         <span class="tag">Ça se passe</span>
-        <span class="value">{state.whenPhrase}</span>
+        <span class="value">{filters.whenPhrase}</span>
       </span>
       <span class="toggle" aria-hidden="true">+</span>
     </button>
-    <button type="button" class="entry" onclick={() => state.toggleEditor("ou")}>
+    <button type="button" class="entry" onclick={() => filters.toggleEditor("ou")}>
       <span class="rank">03</span>
       <span class="core">
         <span class="tag">Quelque part</span>
-        <span class="value">{state.wherePhrase}</span>
+        <span class="value">{filters.wherePhrase}</span>
       </span>
       <span class="toggle" aria-hidden="true">+</span>
     </button>
@@ -403,11 +480,22 @@
     padding: 8px 0;
   }
 
-  .error-note {
+  .search-note {
     margin: 12px 0;
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 14px;
+    font-weight: 500;
+    color: #999;
+  }
+
+  .search-note.error {
     color: #e30613;
+  }
+
+  .option-sub {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: #999;
   }
 
   .close-btn {
@@ -470,12 +558,18 @@
   }
 
   /* water.css draws its focus glow as a blue box-shadow and water_extras
-     scales buttons on :active — neutralize both on this page's controls */
+     scales buttons on :active — neutralize both on this page's controls.
+     The text/date fields keep their paper ink: focus feedback comes from
+     the red outline in the :focus-visible rules below */
   .entry:active,
   .option:active,
   .back-btn:active,
   .close-btn:active {
     transform: none;
+    box-shadow: none;
+  }
+
+  .field-input:focus {
     box-shadow: none;
   }
 

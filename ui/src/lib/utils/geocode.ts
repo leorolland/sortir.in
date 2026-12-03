@@ -1,4 +1,14 @@
 const PHOTON_REVERSE_URL = 'https://photon.komoot.io/reverse';
+const PHOTON_SEARCH_URL = 'https://photon.komoot.io/api';
+
+// Continental Europe, including Iceland and Cyprus: city search stays
+// relevant to the app's area instead of returning same-named places from
+// the rest of the world ("Florence" in the US, ...). The Canary Islands
+// fall outside on purpose (geographically African).
+const EUROPE_BBOX = '-25, 34, 35, 72';
+
+// City-level OSM place types matched by the full text search
+const CITY_OSM_TAGS = ['place:city', 'place:town', 'place:village'];
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // coordinates are rounded to 2 decimals to share cache entries, ~1km grid
@@ -95,6 +105,109 @@ function extractPlace(result: PhotonResponse): Place {
   }
 
   return place;
+}
+
+export type CityResult = {
+  name: string;
+  // department/state, for disambiguation between same-named cities
+  admin?: string;
+  country: string;
+  lat: number;
+  lon: number;
+};
+
+type PhotonSearchResponse = {
+  features: {
+    geometry?: { coordinates?: [number, number] };
+    properties?: Record<string, unknown>;
+  }[];
+};
+
+const searchCache = new Map<
+  string,
+  { results: CityResult[]; expiresAt: number }
+>();
+
+/**
+ * Full-text city search across Europe (Photon forward geocoding, the same
+ * provider as reverseGeocode): typo tolerant, French display names, cities
+ * and villages only. Results are ranked by importance, closer to `near`
+ * when given. Returns an empty array on failure.
+ */
+export async function searchCities(
+  query: string,
+  options: { near?: { lat: number; lon: number }; limit?: number } = {}
+): Promise<CityResult[]> {
+  const trimmed = query.trim();
+  if (trimmed === '') {
+    return [];
+  }
+
+  const limit = options.limit ?? 8;
+  const key = `${trimmed.toLowerCase()}:${limit}`;
+  const cached = searchCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.results;
+  }
+
+  try {
+    const url = new URL(PHOTON_SEARCH_URL);
+    url.searchParams.append('q', trimmed);
+    url.searchParams.append('lang', 'fr');
+    url.searchParams.append('limit', limit.toString());
+    url.searchParams.append('bbox', EUROPE_BBOX);
+    for (const tag of CITY_OSM_TAGS) {
+      url.searchParams.append('osm_tag', tag);
+    }
+    if (options.near) {
+      url.searchParams.append('lat', options.near.lat.toString());
+      url.searchParams.append('lon', options.near.lon.toString());
+    }
+
+    const response = await fetch(url.toString());
+    if (!response.ok) {
+      throw new Error(`City search failed: ${response.statusText}`);
+    }
+
+    const result: PhotonSearchResponse = await response.json();
+    const results = (result.features ?? [])
+      .map(extractCity)
+      .filter((city): city is CityResult => city !== null);
+
+    searchCache.set(key, { results, expiresAt: Date.now() + CACHE_TTL_MS });
+    return results;
+  } catch (error) {
+    console.error('Error during city search:', error);
+    return [];
+  }
+}
+
+function extractCity(
+  feature: PhotonSearchResponse['features'][number]
+): CityResult | null {
+  const properties = feature.properties;
+  const coordinates = feature.geometry?.coordinates;
+  if (!properties || !coordinates) {
+    return null;
+  }
+
+  const name = properties.name;
+  const country = properties.country;
+  if (typeof name !== 'string' || typeof country !== 'string') {
+    return null;
+  }
+
+  const admin = [properties.state, properties.county].find(
+    (value): value is string => typeof value === 'string' && value !== ''
+  );
+
+  return {
+    name,
+    country,
+    ...(admin ? { admin } : {}),
+    lon: coordinates[0],
+    lat: coordinates[1]
+  };
 }
 
 /**

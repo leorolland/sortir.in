@@ -213,6 +213,43 @@ export class FilterState {
     }
   }
 
+  // Parses an `ou` param (ADR 0011) back into a Where pick, or null when it
+  // does not match any form: `name@lat,lon` (a searched city), a pinned
+  // CITIES name, or bare coordinates (an "around" pick).
+  whereFromParam(ou: string): Where | null {
+    const at = ou.indexOf("@");
+    if (at !== -1) {
+      const name = ou.slice(0, at);
+      const [lat, lon] = ou.slice(at + 1).split(",").map(Number);
+      if (name && Number.isFinite(lat) && Number.isFinite(lon)) {
+        return { type: "city", name, lat, lon, radius: AROUND_RADIUS_KM };
+      }
+      return null;
+    }
+
+    const city = CITIES.find((c) => c.name.toLowerCase() === ou.toLowerCase());
+    if (city) return { type: "city", ...city };
+
+    const [lat, lon] = ou.split(",").map(Number);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      return { type: "around", lat, lon, label: null };
+    }
+    return null;
+  }
+
+  // Restores a where pick serialized by urlWhere() (the ADR 0011 `ou`
+  // param). Coordinates — the canonical map-side form — land as an "around"
+  // pick; the display phrase comes back from the live map geocode. null
+  // resets to the default France pick.
+  hydrateWhere(ou: string | null): void {
+    if (ou === null || ou === "") {
+      this.where = { type: "france" };
+      return;
+    }
+    const restored = this.whereFromParam(ou);
+    if (restored) this.where = restored;
+  }
+
   // URL contract (ADR 0011): the three picks anchor as `quoi`, `quand`, `ou`
   // — names mirroring the fields, disjoint from the map params. A missing
   // param always means "the default" (arts category, today, France), never
@@ -239,7 +276,16 @@ export class FilterState {
     // The geocoded map position is the search key: the landing cannot map
     // it to one of its cities, so it travels as raw coordinates
     if (this.viewing) return `${this.viewing.lat.toFixed(6)},${this.viewing.lon.toFixed(6)}`;
-    if (this.where.type === "city") return this.where.name.toLowerCase();
+    if (this.where.type === "city") {
+      const where = this.where;
+      const pinned = CITIES.some((c) => c.name.toLowerCase() === where.name.toLowerCase());
+      // A pinned city travels as its bare name (readable, matches the
+      // landing's params); a searched one carries its coordinates or the
+      // pick could never be restored — it is not in the pinned list
+      return pinned
+        ? where.name.toLowerCase()
+        : `${where.name}@${where.lat.toFixed(6)},${where.lon.toFixed(6)}`;
+    }
     if (this.where.type === "around")
       return `${this.where.lat.toFixed(6)},${this.where.lon.toFixed(6)}`;
     return null;
@@ -260,7 +306,10 @@ export class FilterState {
     return `${base}/${query ? `?${query}` : ""}`;
   });
 
-  locate() {
+  // Resolves the device position into an "around" pick. onPicked fires on
+  // success only (the host surface folds itself, like after a city pick);
+  // on failure the editor stays open and shows locateError.
+  locate(onPicked?: () => void) {
     if (this.locating) return;
     if (!("geolocation" in navigator)) {
       this.locateError = "La géolocalisation n'est pas disponible sur cet appareil.";
@@ -280,10 +329,11 @@ export class FilterState {
         this.viewing = null;
         this.locating = false;
         this.openEditor = null;
+        onPicked?.();
       },
       () => {
         this.locating = false;
-        this.locateError = "Localisation impossible — choisissez une ville dans la liste.";
+        this.locateError = "Localisation impossible — recherchez une ville.";
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
     );

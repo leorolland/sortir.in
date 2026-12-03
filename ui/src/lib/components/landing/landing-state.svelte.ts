@@ -14,7 +14,6 @@ import {
 import { reverseGeocode, placeDisplayPhrase } from "$lib/utils/geocode";
 import { KIND_LABELS } from "$lib/utils/kinds";
 import {
-  CITIES,
   CITY_ZOOM,
   FilterState,
   boundsFor,
@@ -161,16 +160,10 @@ export class LandingState extends FilterState {
 
   private parseWhere(param: string | null) {
     if (param === null || param === "france") return;
-    const city = CITIES.find((candidate) => candidate.name.toLowerCase() === param);
-    if (city) {
-      this.where = { type: "city", ...city };
-      return;
-    }
-    const [lat, lon] = param.split(",").map(Number);
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      this.where = { type: "around", lat, lon, label: null };
-      this.fillAroundLabel(lat, lon);
-    }
+    const restored = this.whereFromParam(param);
+    if (!restored) return;
+    this.where = restored;
+    if (restored.type === "around") this.fillAroundLabel(restored.lat, restored.lon);
   }
 
   // A coordinate hand-off from the map carries no label: geocode it in the

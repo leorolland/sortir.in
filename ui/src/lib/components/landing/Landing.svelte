@@ -366,7 +366,7 @@
       </a>
     </h1>
 
-    <FilterTray state={g} />
+    <FilterTray filters={g} />
 
     {#if results.length > 0}
       <section class="program" id="program" aria-label="Résultats">

@@ -173,13 +173,15 @@
   }
 
   // Hydrate the shared filter state from the URL (`range`/`date` params,
-  // ADR 0005) before the first pins load. untrack: init-time, not reactive.
-  untrack(() =>
+  // ADR 0005, and the `ou` where pick, ADR 0011) before the first pins
+  // load. untrack: init-time, not reactive.
+  untrack(() => {
     filters.hydrateRange(
       initialView.range ?? null,
       initialView.day ? parseDayString(initialView.day) : null
-    )
-  );
+    );
+    filters.hydrateWhere(new URLSearchParams(window.location.search).get('ou'));
+  });
 
   // Specific-day view (URL `date` param, set by the landing guichet):
   // overrides filters.range while set, the window is that day 3am–3am.
@@ -211,6 +213,12 @@
       // untrack: a pin focus must not re-run the caller effect (and refetch pins)
       pin: untrack(() => selectedPin)?.loc ?? null
     });
+
+    // The where pick travels in the `ou` param (ADR 0011) so a refresh or a
+    // copied URL restores what the tray shows, not just the map position
+    const ou = filters.urlWhere();
+    if (ou) params.set('ou', ou);
+    else params.delete('ou');
 
     const query = params.toString();
     const url = `${window.location.pathname}${query ? `?${query}` : ''}`;
@@ -285,6 +293,7 @@
       }
 
       filters.hydrateRange(view.range ?? DateRange.TODAY, view.day ? parseDayString(view.day) : null);
+      filters.hydrateWhere(new URLSearchParams(window.location.search).get('ou'));
       selectedPin = view.pin ? { loc: view.pin } : null;
     };
 

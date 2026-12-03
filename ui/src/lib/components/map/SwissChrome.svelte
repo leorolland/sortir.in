@@ -76,7 +76,7 @@
 
   {#if open}
     <div class="panel">
-      <FilterTray state={filters} />
+      <FilterTray {filters} onPicked={() => (open = false)} />
     </div>
   {/if}
 </header>
