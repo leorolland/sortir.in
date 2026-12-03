@@ -8,11 +8,12 @@
   import 'maplibre-gl/dist/maplibre-gl.css';
   import type { Map as MaplibreMap, Popup as MaplibrePopup } from 'maplibre-gl';
   import { GeolocateControl } from 'maplibre-gl';
-  import MapSidebar from '$lib/components/MapSidebar.svelte';
+  import SwissChrome from '$lib/components/map/SwissChrome.svelte';
   import { pinsToGeoJSON } from '$lib/utils/geoJsonUtils';
   import EventPopup from '$lib/components/EventPopup.svelte';
   import type { EventsResponse } from '$lib/pocketbase/generated-types';
-  import DateRangeSelector from '$lib/components/DateRangeSelector.svelte';
+  import { theme } from '$lib/theme.svelte';
+  import { boundsFor, type FilterState } from '$lib/components/filters/filter-state.svelte';
   import AppVersion from '$lib/components/AppVersion.svelte';
   import { pinSVGs, PIN_PIXEL_RATIO } from '$lib/components/pins/svg';
   import {
@@ -22,7 +23,6 @@
     LABEL_BACKGROUND_STRETCH_Y,
     createLabelBackgroundSVG
   } from '$lib/components/pins/svg/LabelBackground';
-  import { writable, get } from 'svelte/store';
   import { untrack } from 'svelte';
   import { DateRange, getDateWindow, getDateWindowForDay, parseDayString, toDayString } from '$lib/utils/dateUtils';
   import { eventsStore } from '$lib/stores/events';
@@ -32,6 +32,10 @@
   import { metadata } from '$lib/metadata.js';
   import { parseViewState, routerState, writeViewState } from '$lib/utils/viewState';
   import { afterNavigate, pushState, replaceState } from '$app/navigation';
+
+  // The shared filter state is created by /map's +page and passed down, so
+  // the chrome components can share it with the landing pickers.
+  let { filters }: { filters: FilterState } = $props();
 
   const initialView = parseViewState(window.location.search);
 
@@ -47,6 +51,11 @@
     ? [initialView.center.lon, initialView.center.lat]
     : [2.4, 46.6];
   const initialZoom = initialView.zoom ?? (window.innerWidth < 768 ? 4.5 : 5.5);
+
+  // Basemap by theme, read once at init — no live swap when it changes
+  const basemapStyle = theme.legacy
+    ? 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json'
+    : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
   let geoJsonData = $state(pinsToGeoJSON([]));
   let initialized = $state(false);
   let place = $state<Place>({});
@@ -116,13 +125,36 @@
     if (!map) return;
 
     zoom = map.getZoom();
+    const center = map.getCenter();
+
+    // Coordinates are the search key from the first move at map scale —
+    // written synchronously so a logo click right after a pan still hands
+    // off the position. Below country scale there is no landing equivalent:
+    // the pick stays the key there.
+    if (zoom >= 8) {
+      filters.viewing = {
+        lat: center.lat,
+        lon: center.lng,
+        phrase: filters.viewing?.phrase ?? null
+      };
+    } else {
+      filters.viewing = null;
+    }
 
     clearTimeout(geocodeTimer);
     geocodeTimer = setTimeout(async () => {
-      const center = map?.getCenter();
-      if (!center) return;
+      const current = map?.getCenter();
+      if (!current) return;
 
-      place = await reverseGeocode(center.lat, center.lng);
+      place = await reverseGeocode(current.lat, current.lng);
+
+      if (zoom >= 8) {
+        filters.viewing = {
+          lat: current.lat,
+          lon: current.lng,
+          phrase: placeDisplayPhrase(place, zoom) || null
+        };
+      }
     }, 500);
   }
 
@@ -136,14 +168,18 @@
     sheetState.set('peek');
   }
 
-  // Create a store for the selected date range
-  export const selectedDateRange = writable<DateRange>(initialView.range ?? DateRange.TODAY);
+  // Hydrate the shared filter state from the URL (`range`/`date` params,
+  // ADR 0005) before the first pins load. untrack: init-time, not reactive.
+  untrack(() =>
+    filters.hydrateRange(
+      initialView.range ?? null,
+      initialView.day ? parseDayString(initialView.day) : null
+    )
+  );
 
   // Specific-day view (URL `date` param, set by the landing guichet):
-  // overrides selectedDateRange while set, the window is that day 3am–3am.
-  let selectedDay = $state<Date | null>(
-    initialView.day ? parseDayString(initialView.day) : null
-  );
+  // overrides filters.range while set, the window is that day 3am–3am.
+  const currentDay = $derived(filters.dayMode && filters.pickedDay ? filters.pickedDay : null);
 
   // Mirrors the current view (position, zoom, range, focused pin) into the
   // URL so it can be copied and reopened as-is (ADR 0005). replaceState keeps
@@ -166,8 +202,8 @@
     writeViewState(params, {
       center: { lat: center.lat, lon: center.lng },
       zoom: map.getZoom(),
-      range: get(selectedDateRange),
-      day: selectedDay ? toDayString(selectedDay) : null,
+      range: filters.range,
+      day: currentDay ? toDayString(currentDay) : null,
       // untrack: a pin focus must not re-run the caller effect (and refetch pins)
       pin: untrack(() => selectedPin)?.loc ?? null
     });
@@ -225,6 +261,12 @@
     if (!popupOpen && selectedPin) clearPinSelection();
   });
 
+  // A focused pin is the center of attention — whether it came from a map
+  // click, a suggestion row or a deep link, the suggestions fold away
+  $effect(() => {
+    if (selectedPin) sidebarCollapsed = true;
+  });
+
   // Back/Forward restore the full view encoded in the target history entry
   // (position, range, pin focus) without rewriting the URL.
   $effect(() => {
@@ -238,8 +280,7 @@
         });
       }
 
-      selectedDateRange.set(view.range ?? DateRange.TODAY);
-      selectedDay = view.day ? parseDayString(view.day) : null;
+      filters.hydrateRange(view.range ?? DateRange.TODAY, view.day ? parseDayString(view.day) : null);
       selectedPin = view.pin ? { loc: view.pin } : null;
     };
 
@@ -319,9 +360,9 @@
 
     syncUrl('replace');
 
-    const window = selectedDay
-      ? getDateWindowForDay(selectedDay)
-      : getDateWindow($selectedDateRange);
+    const window = currentDay
+      ? getDateWindowForDay(currentDay)
+      : getDateWindow(filters.range);
     await pinsStore.loadPins(map.getBounds(), window);
     eventsStore.getEventsInBounds(map.getBounds(), window);
 
@@ -384,8 +425,6 @@
       initialized = true;
     }
 
-    updatePins();
-
     return () => {
       map?.off('moveend', updatePins);
       map?.off('load', loadPinImages);
@@ -396,6 +435,42 @@
       popupResizeObserver?.disconnect();
       clearTimeout(geocodeTimer);
     };
+  });
+
+  // Range/day changes (chrome pickers, history restore) refetch the pins;
+  // updatePins reads filters.range/currentDay and syncs the URL itself, so
+  // both are tracked here. Runs once at map bind, replacing the call the
+  // map effect used to make (no double fetch on mount).
+  $effect(() => {
+    if (!map) return;
+    updatePins();
+  });
+
+  // Follow the shared "where" pick (France default, city, around): fly the
+  // map to its bounds. The first run — mount, and the map bind that re-runs
+  // it — is skipped: a deep link (lat/lng/z) or the default view already
+  // position the map, and flying to the France default would override them.
+  // Only a filter pick after mount flies.
+  let whereArmed = false;
+  $effect(() => {
+    const w = filters.where;
+    if (!map) return;
+    if (!whereArmed) {
+      whereArmed = true;
+      return;
+    }
+    const b = boundsFor(w);
+    map.fitBounds(
+      [
+        [b.west, b.south],
+        [b.east, b.north]
+      ],
+      {
+        padding: { top: 140, bottom: 40, left: 40, right: 40 },
+        duration: 800,
+        essential: true
+      }
+    );
   });
 
   $effect(() => {
@@ -451,21 +526,21 @@
   });
 </script>
 
-<div class="map-container">
-  <MapSidebar
-    collapsed={sidebarCollapsed}
-    onEventClick={focusEvent}
-  />
-
-  <DateRangeSelector
-    selectedDateRange={selectedDateRange}
-    selectedDay={selectedDay}
-    onPickRange={(range) => {
-      selectedDay = null;
-      selectedDateRange.set(range);
-    }}
-    onClearDay={() => (selectedDay = null)}
-  />
+<div class="map-container" class:legacy={theme.legacy}>
+  {#if theme.legacy}
+    {#await import('$lib/components/legacy/LegacyChrome.svelte') then Legacy}
+      <Legacy.default
+        collapsed={sidebarCollapsed}
+        onEventClick={focusEvent}
+        dateRange={filters.range}
+        day={filters.dayMode ? filters.pickedDay : null}
+        onPickRange={(r) => filters.pickRange(r)}
+        onPickDay={(d) => filters.pickDay(d)}
+      />
+    {/await}
+  {:else}
+    <SwissChrome {filters} bind:sidebarCollapsed onEventClick={focusEvent} />
+  {/if}
 
   <AppVersion />
 
@@ -473,7 +548,7 @@
     center={initialCenter}
     zoom={initialZoom}
     class="map"
-    style="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
+    style={basemapStyle}
     bind:map={map}
     zoomOnDoubleClick={true}
   >
@@ -599,8 +674,8 @@
       {#snippet children()}
         <EventPopup
           pin={selectedPin ?? undefined}
-          dateRange={$selectedDateRange}
-          day={selectedDay}
+          dateRange={filters.range}
+          day={currentDay}
           onclose={() => (popupOpen = false)}
         />
       {/snippet}
@@ -643,26 +718,63 @@
     padding: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
+    /* paints over the tip's tucked half (the diamond slides under the card) */
+    z-index: 1;
   }
 
-  :global(.maplibregl-popup-tip) {
+  /* Legacy theme: the original soft grey triangle */
+  .map-container.legacy :global(.maplibregl-popup-tip) {
     border-bottom-color: rgb(240, 240, 245) !important;
     border-top-color: transparent !important;
   }
 
-  :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
+  .map-container.legacy :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
     border-top-color: rgb(240, 240, 245) !important;
     border-bottom-color: transparent !important;
   }
 
-  :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
+  .map-container.legacy :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
     border-right-color: rgb(240, 240, 245) !important;
     border-left-color: transparent !important;
   }
 
-  :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
+  .map-container.legacy :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
     border-left-color: rgb(240, 240, 245) !important;
     border-right-color: transparent !important;
+  }
+
+  /* Swiss theme: the border-triangle becomes a rotated square — a plain
+     white diamond to match the flat borderless card. Tucked under the card
+     so no seam shows; the outer margin keeps the diamond's visual tip (which
+     reaches past the rotated layout box) on the pin. */
+  .map-container:not(.legacy) :global(.maplibregl-popup-tip) {
+    border: none !important;
+    background: #fff;
+    width: 12px;
+    height: 12px;
+    transform: rotate(45deg);
+    box-shadow: none;
+    z-index: 0;
+  }
+
+  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
+    margin-top: -6px;
+    margin-bottom: 2.5px;
+  }
+
+  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-top .maplibregl-popup-tip) {
+    margin-bottom: -6px;
+    margin-top: 2.5px;
+  }
+
+  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
+    margin-right: -6px;
+    margin-left: 2.5px;
+  }
+
+  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
+    margin-left: -6px;
+    margin-right: 2.5px;
   }
 
   :global(.maplibregl-marker) {

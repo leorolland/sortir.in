@@ -1,11 +1,11 @@
 <script lang="ts">
+  import FilterTray from "$lib/components/filters/FilterTray.svelte";
   import { kindFilters } from "$lib/stores/filters";
   import type { EventsResponse } from "$lib/pocketbase/generated-types";
-  import { CATEGORIES, type Category } from "$lib/utils/categories";
-  import { parseDayString, toDayString } from "$lib/utils/dateUtils";
   import { KIND_LABELS, kindLabel } from "$lib/utils/kinds";
   import { shortPlaceTitle } from "$lib/utils/placeTitle";
-  import { CITIES, boundsFor, createLandingState } from "./landing-state.svelte";
+  import { createLandingState } from "./landing-state.svelte";
+  import { boundsFor } from "$lib/components/filters/filter-state.svelte";
   import { cubicOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
   import { slide } from "svelte/transition";
@@ -349,357 +349,176 @@
     return labels;
   });
 
-  function rank(index: number): string {
-    return String(index + 1).padStart(2, "0");
-  }
-
   function fullTime(begin: string): string {
     const date = new Date(begin);
     return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   }
-
-  const editorLabel = {
-    quoi: "Je cherche",
-    quand: "Ça se passe",
-    ou: "Quelque part",
-  };
 </script>
 
-<svelte:window
-  onkeydown={(event) => {
-    if (event.key === "Escape") {
-      g.pickedCategoryId = null;
-      g.openEditor = null;
-    }
-  }}
-/>
+<div class="poster">
+  <main class="page">
+    <h1 class="logo">
+      <a href="/" onclick={(e) => { e.preventDefault(); g.resetFilters(); }}>
+        <svg class="logo-mark" viewBox="0 0 512 512" aria-hidden="true">
+          <rect width="512" height="512" fill="#e30613" />
+          <path d="M0 96 L316 256 L0 416 Z" fill="#fff" />
+        </svg>sortir<span class="logo-dot">.in</span>
+      </a>
+    </h1>
 
-{#if !g.openEditor}
-  <div class="poster">
-    <main class="page">
-      <h1 class="logo">
-        <a href="/" onclick={(e) => { e.preventDefault(); g.resetFilters(); }}>
-          <svg class="logo-mark" viewBox="0 0 512 512" aria-hidden="true">
-            <rect width="512" height="512" fill="#e30613" />
-            <path d="M0 96 L316 256 L0 416 Z" fill="#fff" />
-          </svg>sortir<span class="logo-dot">.in</span>
-        </a>
-      </h1>
+    <FilterTray state={g} />
 
-      <div class="sheet">
-        <button
-          type="button"
-          class="entry"
-          onclick={() => g.toggleEditor("quoi")}
-        >
-          <span class="rank">01</span>
-          <span class="core">
-            <span class="tag">Quoi</span>
-            <span class="value">{g.whatPhrase}</span>
-          </span>
-          <span class="toggle" aria-hidden="true">+</span>
-        </button>
-        <button
-          type="button"
-          class="entry"
-          onclick={() => g.toggleEditor("quand")}
-        >
-          <span class="rank">02</span>
-          <span class="core">
-            <span class="tag">Quand</span>
-            <span class="value">{g.whenPhrase}</span>
-          </span>
-          <span class="toggle" aria-hidden="true">+</span>
-        </button>
-        <button
-          type="button"
-          class="entry"
-          onclick={() => g.toggleEditor("ou")}
-        >
-          <span class="rank">03</span>
-          <span class="core">
-            <span class="tag">Où</span>
-            <span class="value">{g.wherePhrase}</span>
-          </span>
-          <span class="toggle" aria-hidden="true">+</span>
-        </button>
-      </div>
-
-      {#if results.length > 0}
-        <section class="program" id="program" aria-label="Résultats">
-          <p class="program-title">
-            <span class="program-count">{g.countFailed ? "—" : countDisplay}</span>
-            résultats
-            {#if g.durationMs !== null}
-              <span class="program-duration">en {g.durationMs} millisecondes</span>
-            {/if}
-          </p>
-          {#each dayGroups as group (group.key)}
-            <header class="day-head">
-              <span class="day-num" aria-hidden="true">{group.num}</span>
-              <span class="day-label">{group.label}</span>
-              <span class="day-count">{group.events.length}</span>
-            </header>
-            {#each group.events as event, i (event.id)}
-              <button
-                type="button"
-                class="event-row"
-                class:open={openEventId === event.id}
-                aria-expanded={openEventId === event.id}
-                aria-controls={`detail-${event.id}`}
-                onclick={() => toggleDetail(event.id)}
-                style="animation-delay: {event.delay}ms"
-              >
-                <span class="event-time">{fullTime(event.begin)}</span>
-                <span class="event-name">
-                  {event.name}{#if showKindColumn}<span class="event-kind">{kindMark(event.kind)}</span>{/if}{#if event.place}<span class="event-place-inline">— {shortPlaceTitle(event.place)}</span>{/if}
-                </span>
-                {#if event.place}
-                  <span class="event-place">{shortPlaceTitle(event.place)}</span>
-                {/if}
-              </button>
-              {#if openEventId === event.id}
-                <div
-                  class="event-detail"
-                  id={`detail-${event.id}`}
-                  transition:slide={{ duration: 170, easing: cubicOut }}
-                >
-                  {#if event.img}
-                    <div class="detail-media">
-                      <img
-                        src={event.img}
-                        alt=""
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        onerror={(e) => e.currentTarget?.parentElement?.remove()}
-                      />
-                    </div>
-                  {/if}
-                  {#if KIND_LABELS[event.kind] || detailPrice(event)}
-                    <p class="detail-kicker">
-                      {#if KIND_LABELS[event.kind]}{kindLabel(event.kind)}{/if}{#if detailPrice(event)} · {detailPrice(event)}{/if}
-                    </p>
-                  {/if}
-                  <p class="detail-title">{event.name}</p>
-                  <dl class="detail-grid">
-                    {#if event.place}
-                      <div class="detail-cell detail-cell-wide">
-                        <dt>Lieu</dt>
-                        <dd>{event.place}{#if event.address}<br />{event.address}{/if}</dd>
-                      </div>
-                    {/if}
-                    <div class="detail-cell">
-                      <dt>Quand</dt>
-                      <dd>{detailDates(event.begin, event.end)}</dd>
-                    </div>
-                    {#if detailTimes(event.begin, event.end)}
-                      <div class="detail-cell">
-                        <dt>Horaires</dt>
-                        <dd>{detailTimes(event.begin, event.end)} · {detailDuration(event.begin, event.end)}</dd>
-                      </div>
-                    {/if}
-                  </dl>
-                  {#if event.source}
-                    <a
-                      class="detail-source"
-                      href={event.source}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span>{sourceDomain(event.source)}</span>
-                      <svg class="detail-arrow" aria-hidden="true" viewBox="-1 -1 19 17" fill="none">
-                        <path d="M2 13L15 3M9 3h6v6" stroke="currentColor" stroke-width="2.5" />
-                      </svg>
-                    </a>
-                  {/if}
-                </div>
+    {#if results.length > 0}
+      <section class="program" id="program" aria-label="Résultats">
+        <p class="program-title">
+          <span class="program-count">{g.countFailed ? "—" : countDisplay}</span>
+          résultats
+          {#if g.durationMs !== null}
+            <span class="program-duration">en {g.durationMs} millisecondes</span>
+          {/if}
+        </p>
+        {#each dayGroups as group (group.key)}
+          <header class="day-head">
+            <span class="day-num" aria-hidden="true">{group.num}</span>
+            <span class="day-label">{group.label}</span>
+            <span class="day-count">{group.events.length}</span>
+          </header>
+          {#each group.events as event, i (event.id)}
+            <button
+              type="button"
+              class="event-row"
+              class:open={openEventId === event.id}
+              aria-expanded={openEventId === event.id}
+              aria-controls={`detail-${event.id}`}
+              onclick={() => toggleDetail(event.id)}
+              style="animation-delay: {event.delay}ms"
+            >
+              <span class="event-time">{fullTime(event.begin)}</span>
+              <span class="event-name">
+                {event.name}{#if showKindColumn}<span class="event-kind">{kindMark(event.kind)}</span>{/if}{#if event.place}<span class="event-place-inline">— {shortPlaceTitle(event.place)}</span>{/if}
+              </span>
+              {#if event.place}
+                <span class="event-place">{shortPlaceTitle(event.place)}</span>
               {/if}
-            {/each}
+            </button>
+            {#if openEventId === event.id}
+              <div
+                class="event-detail"
+                id={`detail-${event.id}`}
+                transition:slide={{ duration: 170, easing: cubicOut }}
+              >
+                {#if event.img}
+                  <div class="detail-media">
+                    <img
+                      src={event.img}
+                      alt=""
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      onerror={(e) => e.currentTarget?.parentElement?.remove()}
+                    />
+                  </div>
+                {/if}
+                {#if KIND_LABELS[event.kind] || detailPrice(event)}
+                  <p class="detail-kicker">
+                    {#if KIND_LABELS[event.kind]}{kindLabel(event.kind)}{/if}{#if detailPrice(event)} · {detailPrice(event)}{/if}
+                  </p>
+                {/if}
+                <p class="detail-title">{event.name}</p>
+                <dl class="detail-grid">
+                  {#if event.place}
+                    <div class="detail-cell detail-cell-wide">
+                      <dt>Lieu</dt>
+                      <dd>{event.place}{#if event.address}<br />{event.address}{/if}</dd>
+                    </div>
+                  {/if}
+                  <div class="detail-cell">
+                    <dt>Quand</dt>
+                    <dd>{detailDates(event.begin, event.end)}</dd>
+                  </div>
+                  {#if detailTimes(event.begin, event.end)}
+                    <div class="detail-cell">
+                      <dt>Horaires</dt>
+                      <dd>{detailTimes(event.begin, event.end)} · {detailDuration(event.begin, event.end)}</dd>
+                    </div>
+                  {/if}
+                </dl>
+                {#if event.source}
+                  <a
+                    class="detail-source"
+                    href={event.source}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>{sourceDomain(event.source)}</span>
+                    <svg class="detail-arrow" aria-hidden="true" viewBox="-1 -1 19 17" fill="none">
+                      <path d="M2 13L15 3M9 3h6v6" stroke="currentColor" stroke-width="2.5" />
+                    </svg>
+                  </a>
+                {/if}
+              </div>
+            {/if}
           {/each}
-        </section>
-      {/if}
-      <div id="program-sentinel" aria-hidden="true"></div>
-    </main>
+        {/each}
+      </section>
+    {/if}
+    <div id="program-sentinel" aria-hidden="true"></div>
+  </main>
 
-    <a class="field" href={g.mapUrl} aria-label="Voir la carte" draggable="false">
-      <div class="preview" aria-hidden="true">
-        {#if previewLand}
-          <svg
-            class="preview-svg"
-            viewBox="{previewView.x} {previewView.y} {previewView.w} {previewView.h}"
-            preserveAspectRatio="xMidYMid meet"
-          >
-            {#each previewLand.paths as d}
-              <path class="preview-land" {d} />
-            {/each}
-            {#each previewLand.lakes as d}
+  <a class="field" href={g.mapUrl} aria-label="Voir la carte" draggable="false">
+    <div class="preview" aria-hidden="true">
+      {#if previewLand}
+        <svg
+          class="preview-svg"
+          viewBox="{previewView.x} {previewView.y} {previewView.w} {previewView.h}"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          {#each previewLand.paths as d}
+            <path class="preview-land" {d} />
+          {/each}
+          {#each previewLand.lakes as d}
+            <path class="preview-lake" {d} vector-effect="non-scaling-stroke" />
+          {/each}
+          {#if previewView.w < 6 && previewUrban}
+            {#each previewUrban.lakes as d}
               <path class="preview-lake" {d} vector-effect="non-scaling-stroke" />
             {/each}
-            {#if previewView.w < 6 && previewUrban}
-              {#each previewUrban.lakes as d}
-                <path class="preview-lake" {d} vector-effect="non-scaling-stroke" />
-              {/each}
-            {/if}
-            {#if previewUrban}
-              {#each previewUrban.rivers as d}
-                <path class="preview-river" {d} vector-effect="non-scaling-stroke" />
-              {/each}
-            {:else}
-              {#each previewLand.rivers as d}
-                <path class="preview-river" {d} vector-effect="non-scaling-stroke" />
-              {/each}
-            {/if}
-            {#each previewDots as dot (dot.id)}
-              <circle class="preview-dot" cx={dot.cx} cy={dot.cy} r={dot.r} vector-effect="non-scaling-stroke"></circle>
+          {/if}
+          {#if previewUrban}
+            {#each previewUrban.rivers as d}
+              <path class="preview-river" {d} vector-effect="non-scaling-stroke" />
             {/each}
-            {#each previewLabels as p}
-              <text
-                class="preview-city"
-                class:preview-city-min={p.minor}
-                x={p.x}
-                y={p.y}
-                font-size={p.minor ? previewView.w * 0.032 : previewView.w * 0.045}
-              >{p.n}</text>
+          {:else}
+            {#each previewLand.rivers as d}
+              <path class="preview-river" {d} vector-effect="non-scaling-stroke" />
             {/each}
-          </svg>
-        {/if}
-      </div>
-      <div class="field-plate">
-        <p class="field-count">{g.count !== null && !g.countFailed ? g.count : "—"}</p>
-        <p class="field-legend">Événements</p>
-      </div>
-      <span class="field-cta">
-        <span>Voir la carte</span>
-        <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
-          <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+          {/if}
+          {#each previewDots as dot (dot.id)}
+            <circle class="preview-dot" cx={dot.cx} cy={dot.cy} r={dot.r} vector-effect="non-scaling-stroke"></circle>
+          {/each}
+          {#each previewLabels as p}
+            <text
+              class="preview-city"
+              class:preview-city-min={p.minor}
+              x={p.x}
+              y={p.y}
+              font-size={p.minor ? previewView.w * 0.032 : previewView.w * 0.045}
+            >{p.n}</text>
+          {/each}
         </svg>
-      </span>
-    </a>
-  </div>
-{:else}
-  <div class="editor">
-    <header class="editor-head">
-      <span class="logo-mini">sortir<span class="logo-dot">.in</span></span>
-    </header>
-
-    <p class="prompt">{editorLabel[g.openEditor]}<span class="logo-dot">&nbsp;:</span></p>
-
-    <div class="editor-list">
-      {#if g.openEditor === "quoi"}
-        {#if g.pickedCategory}
-          <button type="button" class="back-btn" onclick={() => (g.pickedCategoryId = null)}>
-            ← {g.pickedCategory.name}
-          </button>
-          {#each g.pickedCategory.kinds as kind, index}
-            <button
-              type="button"
-              class="option"
-              class:on={$kindFilters.length === 1 && $kindFilters[0] === kind}
-              onclick={() => g.pickKind(kind)}
-            >
-              <span class="option-rank">{rank(index)}</span>
-              {kindLabel(kind)}
-            </button>
-          {/each}
-          <button
-            type="button"
-            class="option notice"
-            class:on={g.isCategoryActive(g.pickedCategory!)}
-            onclick={() => g.pickWholeCategory(g.pickedCategory!)}
-          >
-            Voir tout
-          </button>
-        {:else}
-          {#each CATEGORIES as category, index}
-            <button
-              type="button"
-              class="option"
-              class:on={g.isCategoryActive(category)}
-              onclick={() => g.pickCategory(category)}
-            >
-              <span class="option-rank">{rank(index)}</span>
-              {category.name}
-            </button>
-          {/each}
-          <button type="button" class="option notice" class:on={$kindFilters.length === 0} onclick={() => g.pickEverything()}>
-            Tout afficher
-          </button>
-        {/if}
-      {:else if g.openEditor === "quand"}
-        {#each g.rangeOptions as option, index}
-          <button
-            type="button"
-            class="option"
-            class:on={!g.dayMode && g.range === option.id}
-            onclick={() => {
-              g.dayMode = false;
-              g.range = option.id;
-              g.openEditor = null;
-            }}
-          >
-            <span class="option-rank">{rank(index)}</span>
-            {option.label}
-          </button>
-        {/each}
-        <button
-          type="button"
-          class="option"
-          class:on={g.dayMode}
-          onclick={() => {
-            g.dayMode = true;
-            if (!g.pickedDay) g.pickedDay = parseDayString(g.todayString);
-          }}
-        >
-          <span class="option-rank">{rank(g.rangeOptions.length)}</span>
-          Une date
-        </button>
-        {#if g.dayMode}
-          <input
-            class="field-input"
-            type="date"
-            min={g.todayString}
-            max={g.maxDayString}
-            value={g.pickedDay ? toDayString(g.pickedDay) : g.todayString}
-            oninput={(event) => {
-              const parsed = parseDayString((event.target as HTMLInputElement).value);
-              if (parsed) {
-                g.pickedDay = parsed;
-                g.openEditor = null;
-              }
-            }}
-          />
-        {/if}
-      {:else}
-        <button type="button" class="option" class:on={g.where.type === "around"} onclick={() => g.locate()}>
-          <span class="option-rank">{rank(0)}</span>
-          Votre position
-        </button>
-        <button type="button" class="option" class:on={g.where.type === "france"} onclick={() => g.pickFrance()}>
-          <span class="option-rank">{rank(1)}</span>
-          France entière
-        </button>
-        {#each CITIES as city, index}
-          <button
-            type="button"
-            class="option"
-            class:on={g.where.type === "city" && g.where.name === city.name}
-            onclick={() => g.pickCity(city)}
-          >
-            <span class="option-rank">{rank(index + 2)}</span>
-            {city.name}
-          </button>
-        {/each}
-        {#if g.locateError}
-          <p class="error-note">{g.locateError}</p>
-        {/if}
       {/if}
     </div>
-
-    <button type="button" class="close-btn" onclick={() => { g.pickedCategoryId = null; g.openEditor = null; }}>
-      ← Fermer
-    </button>
-  </div>
-{/if}
+    <div class="field-plate">
+      <p class="field-count">{g.count !== null && !g.countFailed ? g.count : "—"}</p>
+      <p class="field-legend">Événements</p>
+    </div>
+    <span class="field-cta">
+      <span>Voir la carte</span>
+      <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
+        <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+      </svg>
+    </span>
+  </a>
+</div>
 
 <style>
   /* TLD treatment (Logo Lava "subtle" rule): same size as the name, a
@@ -761,79 +580,6 @@
 
   .logo a:hover {
     color: #e30613;
-  }
-
-  .sheet {
-    border-top: 2px solid #111;
-    padding-top: 20px;
-    background: #fff;
-  }
-
-  .entry {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    width: 100%;
-    border: none;
-    border-radius: 0;
-    border-top: 1px solid #dcdcd7;
-    background: #fff;
-    padding: 16px clamp(16px, 2.4vw, 24px);
-    font-family: inherit;
-    text-align: left;
-    color: #111;
-    cursor: pointer;
-    transition: background-color 100ms ease;
-  }
-
-  .entry:first-child {
-    border-top: none;
-  }
-
-  .entry:hover {
-    background: #f2f2f2;
-  }
-
-  .rank {
-    font-size: 11px;
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-    color: #999;
-    flex-shrink: 0;
-  }
-
-  .core {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .tag {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: #999;
-  }
-
-  .value {
-    font-size: clamp(1.25rem, 2.6vw, 1.7rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .toggle {
-    font-size: 24px;
-    font-weight: 900;
-    line-height: 1;
-    color: #e30613;
-    flex-shrink: 0;
   }
 
   .program {
@@ -1242,157 +988,6 @@
     transition: background-color 100ms ease, color 100ms ease;
   }
 
-  /* Full-page chooser: nothing but the options */
-  .editor {
-    min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    background: #fff;
-    color: #111;
-    padding: 32px clamp(24px, 5vw, 64px) 24px;
-  }
-
-  .editor-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-    border-bottom: 3px solid #111;
-    padding-bottom: 16px;
-  }
-
-  .logo-mini {
-    font-size: 20px;
-    font-weight: 900;
-    letter-spacing: -0.03em;
-  }
-
-  .prompt {
-    margin: 40px 0 8px;
-    font-size: clamp(2rem, 5.5vw, 3.2rem);
-    font-weight: 900;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
-  }
-
-  .editor-list {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    padding: 16px 0;
-  }
-
-  .option {
-    display: flex;
-    align-items: baseline;
-    gap: clamp(16px, 3vw, 32px);
-    width: 100%;
-    border: none;
-    border-radius: 0;
-    border-bottom: 1px solid #ebebe8;
-    background: none;
-    padding: clamp(14px, 2.4vw, 20px) 0;
-    font-family: inherit;
-    font-size: clamp(1.3rem, 3vw, 2rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    text-align: left;
-    color: #111;
-    cursor: pointer;
-    transition: color 100ms ease;
-  }
-
-  .option:hover {
-    color: #e30613;
-  }
-
-  .option.on {
-    color: #e30613;
-  }
-
-  .option.on::after {
-    content: "";
-    width: 12px;
-    height: 12px;
-    background: #e30613;
-    margin-left: auto;
-    align-self: center;
-  }
-
-  .option-rank {
-    font-size: 11px;
-    font-weight: 900;
-    font-variant-numeric: tabular-nums;
-    color: #999;
-    min-width: 2.4ch;
-  }
-
-  .option.notice {
-    font-size: clamp(1rem, 2vw, 1.3rem);
-    font-weight: 500;
-    color: #777;
-  }
-
-  .back-btn {
-    border: none;
-    border-radius: 0;
-    background: none;
-    align-self: flex-start;
-    margin: 8px 0 8px;
-    padding: 0;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #777;
-    cursor: pointer;
-  }
-
-  .back-btn:hover {
-    color: #e30613;
-  }
-
-  .field-input {
-    margin: 8px 0 16px;
-    align-self: stretch;
-    border: none;
-    border-bottom: 3px solid #111;
-    border-radius: 0;
-    background: none;
-    font-family: inherit;
-    font-size: 16px;
-    font-weight: 700;
-    padding: 8px 0;
-  }
-
-  .error-note {
-    margin: 12px 0;
-    font-size: 13px;
-    font-weight: 700;
-    color: #e30613;
-  }
-
-  .close-btn {
-    border: none;
-    border-radius: 0;
-    background: none;
-    align-self: flex-start;
-    margin-top: 24px;
-    padding: 0;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #777;
-    cursor: pointer;
-  }
-
-  .close-btn:hover {
-    color: #111;
-  }
-
   @media (max-width: 720px) {
     .poster {
       grid-template-columns: 1fr;
@@ -1501,7 +1096,7 @@
   }
 
   /* Mouse focus stays silent; only keyboard focus gets the visible ring */
-  :where(a, button, input):focus {
+  :where(a, button):focus {
     outline: none;
   }
 
@@ -1520,51 +1115,13 @@
     padding: 0;
   }
 
-  .field-input::-webkit-datetime-edit,
-  .field-input::-webkit-datetime-edit-month-field:focus,
-  .field-input::-webkit-datetime-edit-day-field:focus,
-  .field-input::-webkit-datetime-edit-year-field:focus {
-    background: none;
-  }
-
-  .field-input::-webkit-datetime-edit-month-field:focus,
-  .field-input::-webkit-datetime-edit-day-field:focus,
-  .field-input::-webkit-datetime-edit-year-field:focus {
-    color: #111;
-  }
-
-  /* water.css draws its focus glow as a blue box-shadow and water_extras
-     scales buttons on :active — neutralize both on this page's controls */
-  .entry:active,
-  .option:active,
-  .back-btn:active,
-  .close-btn:active {
-    transform: none;
-    box-shadow: none;
-  }
-
-  .entry:focus,
-  .entry:focus-visible,
-  .option:focus,
-  .option:focus-visible,
-  .back-btn:focus,
-  .back-btn:focus-visible,
-  .close-btn:focus,
-  .close-btn:focus-visible,
+  /* water.css draws its focus glow as a blue box-shadow — neutralize it on
+     this page's controls */
   .field:focus,
   .field:focus-visible,
   .event-row:focus,
   .event-row:focus-visible {
     box-shadow: none;
-  }
-
-  .entry:focus-visible,
-  .option:focus-visible,
-  .field-input:focus-visible,
-  .back-btn:focus-visible,
-  .close-btn:focus-visible {
-    outline: 3px solid #e30613;
-    outline-offset: 2px;
   }
 
   .field:focus-visible {

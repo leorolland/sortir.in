@@ -9,6 +9,7 @@
   import { sheetState } from "$lib/stores/sheet";
   import { sheetDrag } from "$lib/utils/bottomSheet";
   import CrossIcon from "./CrossIcon.svelte";
+  import { theme } from "$lib/theme.svelte";
 
   export let pin: FocusedPin | undefined = undefined;
   export let dateRange: DateRange;
@@ -179,7 +180,7 @@
   <FloatingPanel
     compact={events.length <= 1}
     withAnimation
-    className="dynamic-panel {$sheetState === 'expanded' ? 'sheet-expanded' : ''} {$sheetState === 'peek' ? 'sheet-peeked' : ''}"
+    className="dynamic-panel {theme.legacy ? 'legacy' : ''} {$sheetState === 'expanded' ? 'sheet-expanded' : ''} {$sheetState === 'peek' ? 'sheet-peeked' : ''}"
   >
     {#snippet chrome()}
       <!-- Anchored to the panel (not the MapLibre container) so it rides the
@@ -260,6 +261,31 @@
 {/if}
 
 <style>
+  /*
+   * Theming: the popup ships two skins.
+   *  - Swiss base layer (below, first): flat white card, 2px #111 frame,
+   *    square corners, hard 4px 4px 0 #111 shadow, #111 text, #e30613
+   *    accents, uppercase letterspaced micro-labels, hairline separators.
+   *    Declared at base specificity.
+   *  - Legacy layer: the historical look, restated under the `legacy` class
+   *    carried by the panel root; values are the pre-theme ones, kept
+   *    unchanged, at higher specificity so it always wins while active.
+   */
+
+  /* ── Swiss base layer ──────────────────────────────────────────────── */
+
+  /* Card (the FloatingPanel root): flat white sheet, no outline and no
+     shadow — the map around it provides the separation */
+  :global(.maplibregl-popup-content .floating-panel.dynamic-panel) {
+    background: #fff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    color: #111;
+  }
+
   .popup-content {
     padding: 17px;
   }
@@ -273,17 +299,26 @@
   .popup-header {
     margin-bottom: 12px;
     padding-bottom: 8px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid #111;
   }
+
+  /* Kind and place/address read as uppercase letterspaced micro-labels */
   .popup-kind {
-    font-size: 14px;
+    font-size: 11px;
+    font-weight: 700;
     margin-bottom: 4px;
+    color: #e30613;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
 
   .popup-place {
-    font-size: 14px;
+    font-size: 11px;
+    font-weight: 500;
     margin-bottom: 4px;
-    color: #666;
+    color: #111;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
   }
 
   .location-row {
@@ -310,11 +345,10 @@
     width: 28px;
     height: 28px;
     margin-top: 2px;
-    border-radius: 50%;
+    border: 1px solid #111;
+    border-radius: 0;
     background: #fff;
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.06),
-      0 1px 4px rgba(0, 0, 0, 0.12);
+    box-shadow: none;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
 
@@ -331,14 +365,14 @@
     border: none;
     padding: 0;
     cursor: pointer;
-    color: #666;
+    color: #111;
   }
 
   .maps-share {
     border: none;
     padding: 0;
     cursor: pointer;
-    color: #007aff;
+    color: #e30613;
   }
 
   .share-icon {
@@ -357,22 +391,20 @@
   }
 
   .map-button--osm {
-    background: #2d3335;
+    background: #111;
   }
 
   .map-button--waze {
-    background: #33ccff;
+    background: #e30613;
   }
 
   .map-button:hover {
-    transform: scale(1.1);
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.06),
-      0 3px 10px rgba(0, 0, 0, 0.18);
+    transform: none;
+    box-shadow: 2px 2px 0 #111;
   }
 
   .map-button:active {
-    transform: scale(0.95);
+    transform: translate(1px, 1px);
   }
 
   .map-button svg {
@@ -392,8 +424,8 @@
 
   .location-title {
     font-size: 24px;
-    font-weight: 1200;
-    color: #323232;
+    font-weight: 700;
+    color: #111;
     margin: 0;
     line-height: 1.3;
     hyphens: auto;
@@ -402,9 +434,11 @@
   }
 
   .location-address {
-    font-size: 14px;
-    color: #666;
+    font-size: 11px;
+    color: #111;
     margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
     word-wrap: break-word;
     overflow-wrap: break-word;
     max-width: 100%;
@@ -436,10 +470,10 @@
     width: min(calc(80vw - 82px), 240px);
   }
 
-  /* Modern scrollbar styling */
+  /* Scrollbar styling */
   .events-container {
     scrollbar-width: thin; /* Firefox */
-    scrollbar-color: rgba(0, 0, 0, 0.2) transparent; /* Firefox */
+    scrollbar-color: #111 transparent; /* Firefox */
   }
 
   .events-container::-webkit-scrollbar {
@@ -452,24 +486,374 @@
   }
 
   .events-container::-webkit-scrollbar-thumb {
+    background: #111;
+    border-radius: 0;
+    transition: background 0.2s ease;
+  }
+
+  /* Swiss skin for the event cards rendered by EventDescription: anchored
+     under the popup so it never leaks to other usages of that component */
+  :global(.maplibregl-popup-content .dynamic-panel .event-card) {
+    border: 1px solid #111;
+    border-radius: 0;
+    box-shadow: 4px 4px 0 #111;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .event-card:hover) {
+    transform: none;
+    box-shadow: 4px 4px 0 #e30613;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .event-image) {
+    border-radius: 0;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .event-image img) {
+    border-radius: 0;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .genre-tag) {
+    background: #fff;
+    border-radius: 0;
+    box-shadow: inset 0 0 0 1px #e30613;
+    color: #e30613;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .status) {
+    border-radius: 0;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .status-ongoing) {
+    background-color: #e30613;
+    color: #fff;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .status-ended) {
+    background-color: #111;
+    color: #fff;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .status-upcoming) {
+    background-color: #fff;
+    color: #e30613;
+    box-shadow: inset 0 0 0 1px #e30613;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .event-price) {
+    background-color: #fff;
+    border: 1px solid #e30613;
+    border-radius: 0;
+    color: #e30613;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel .event-price:hover) {
+    background-color: #fff;
+    transform: none;
+  }
+
+  /* ── Legacy layer (gated on the panel's `legacy` class) ────────────── */
+
+  /* Card (the FloatingPanel root) — FloatingPanel's own frosted-glass look,
+     restated so the swiss card rules above cannot bleed into this theme */
+  :global(.maplibregl-popup-content .floating-panel.dynamic-panel.legacy) {
+    background: rgba(240, 240, 245, 0.7);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border: none;
+    border-radius: 24px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+    color: #4f4f4f;
+  }
+
+  :global(.maplibregl-popup-content .floating-panel.dynamic-panel.legacy.compact) {
+    border-radius: 16px;
+  }
+
+  :global(.dynamic-panel.legacy) {
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  :global(.dynamic-panel.legacy .floating-panel-content) {
+    width: auto !important;
+    display: block !important;
+  }
+
+  :global(.dynamic-panel.legacy) .popup-content {
+    padding: 17px;
+  }
+
+  :global(.dynamic-panel.legacy) .popup-close {
+    display: none;
+  }
+
+  :global(.dynamic-panel.legacy) .popup-header {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eee;
+  }
+
+  :global(.dynamic-panel.legacy) .popup-kind {
+    font-size: 14px;
+    font-weight: 400;
+    margin-bottom: 4px;
+    color: inherit;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  :global(.dynamic-panel.legacy) .popup-place {
+    font-size: 14px;
+    font-weight: 400;
+    margin-bottom: 4px;
+    color: #666;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  :global(.dynamic-panel.legacy) .location-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  :global(.dynamic-panel.legacy) .location-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  :global(.dynamic-panel.legacy) .map-links {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  :global(.dynamic-panel.legacy) .map-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-top: 2px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.06),
+      0 1px 4px rgba(0, 0, 0, 0.12);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  :global(.dynamic-panel.legacy) .map-links--below {
+    display: none;
+    margin-top: 8px;
+  }
+
+  :global(.dynamic-panel.legacy) .map-links--below.open {
+    display: flex;
+  }
+
+  :global(.dynamic-panel.legacy) .maps-toggle {
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: #666;
+  }
+
+  :global(.dynamic-panel.legacy) .maps-share {
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: #007aff;
+  }
+
+  :global(.dynamic-panel.legacy) .share-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  :global(.dynamic-panel.legacy) .chevron-icon {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.15s ease;
+  }
+
+  :global(.dynamic-panel.legacy) .maps-toggle.open .chevron-icon {
+    transform: rotate(90deg);
+  }
+
+  :global(.dynamic-panel.legacy) .map-button--osm {
+    background: #2d3335;
+  }
+
+  :global(.dynamic-panel.legacy) .map-button--waze {
+    background: #33ccff;
+  }
+
+  :global(.dynamic-panel.legacy) .map-button:hover {
+    transform: scale(1.1);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.06),
+      0 3px 10px rgba(0, 0, 0, 0.18);
+  }
+
+  :global(.dynamic-panel.legacy) .map-button:active {
+    transform: scale(0.95);
+  }
+
+  :global(.dynamic-panel.legacy) .map-button svg {
+    display: block;
+  }
+
+  :global(.dynamic-panel.legacy) .gmaps-icon {
+    width: 11px;
+    height: 16px;
+  }
+
+  :global(.dynamic-panel.legacy) .osm-icon,
+  :global(.dynamic-panel.legacy) .waze-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  :global(.dynamic-panel.legacy) .location-title {
+    font-size: 24px;
+    font-weight: 1200;
+    color: #323232;
+    margin: 0;
+    line-height: 1.3;
+    hyphens: auto;
+    display: inline-block;
+    width: 100%;
+  }
+
+  :global(.dynamic-panel.legacy) .location-address {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 4px;
+    text-transform: none;
+    letter-spacing: normal;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    max-width: 100%;
+  }
+
+  :global(.dynamic-panel.legacy) .location-title,
+  :global(.dynamic-panel.legacy) .location-address {
+    contain: inline-size;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :global(.dynamic-panel.legacy) .events-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-gap: 20px;
+    max-height: min(65vh, calc(100vh - 240px));
+    overflow-y: auto;
+    padding-right: 12px;
+    width: min(calc(80vw - 82px), 544px);
+  }
+
+  :global(.dynamic-panel.legacy) .events-container.single {
+    width: min(calc(80vw - 82px), 240px);
+  }
+
+  :global(.dynamic-panel.legacy) .events-container {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+  }
+
+  :global(.dynamic-panel.legacy) .events-container::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  :global(.dynamic-panel.legacy) .events-container::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 4px 0;
+  }
+
+  :global(.dynamic-panel.legacy) .events-container::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.2);
     border-radius: 20px;
     transition: background 0.2s ease;
   }
 
-  .events-container::-webkit-scrollbar-thumb:hover {
+  :global(.dynamic-panel.legacy) .events-container::-webkit-scrollbar-thumb:hover {
     background: rgba(0, 0, 0, 0.3);
   }
 
-  /* Override FloatingPanel styles for dynamic sizing */
-  :global(.dynamic-panel) {
-    width: auto !important;
-    max-width: none !important;
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .event-card) {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   }
 
-  :global(.dynamic-panel .floating-panel-content) {
-    width: auto !important;
-    display: block !important;
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .event-card:hover) {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .event-image) {
+    border-radius: 6px;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .event-image img) {
+    border-radius: 4px;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .genre-tag) {
+    background-color: #f0f0f0;
+    border-radius: 12px;
+    box-shadow: none;
+    color: inherit;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .status) {
+    border-radius: 4px;
+    font-size: 14px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .status-ongoing) {
+    background-color: #2a5492;
+    color: white;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .status-ended) {
+    background-color: #979797;
+    color: white;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .status-upcoming) {
+    background-color: #4282e3;
+    color: white;
+    box-shadow: none;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .event-price) {
+    background-color: transparent;
+    border: 1px solid black;
+    border-radius: 4px;
+    color: #333;
+  }
+
+  :global(.maplibregl-popup-content .dynamic-panel.legacy .event-price:hover) {
+    background-color: #f0f0f0;
+    transform: translateY(-1px);
   }
 
   /* Bottom sheet on touch devices: the panel hugs its content up to a cap
@@ -487,11 +871,11 @@
       width: 36px;
       height: 36px;
       padding: 0;
-      border: none;
-      border-radius: 50%;
-      background-color: rgba(255, 255, 255, 0.95);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
-      color: #333;
+      border: 1px solid #111;
+      border-radius: 0;
+      background-color: #fff;
+      box-shadow: none;
+      color: #111;
       cursor: pointer;
       z-index: 10;
     }
@@ -556,8 +940,8 @@
        of the screen. The content is clipped, not hidden. Tapping the bar
        restores. */
     :global(.maplibregl-popup-content .dynamic-panel.sheet-peeked) {
-      border-radius: 22px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+      border-radius: 0;
+      box-shadow: 4px 4px 0 #111;
     }
 
     :global(.dynamic-panel.sheet-peeked .floating-panel-content) {
@@ -591,6 +975,113 @@
     }
 
     :global(.dynamic-panel.sheet-peeked) .popup-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    :global(.dynamic-panel.legacy) .popup-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+      color: #333;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    :global(.maplibregl-popup-content .floating-panel.dynamic-panel.legacy) {
+      max-height: 95vh;
+      max-height: 95dvh;
+      will-change: transform;
+      transition: border-radius 300ms cubic-bezier(0.32, 0.72, 0, 1);
+      animation: none;
+      /* MapView styles the sheet's top corners and upward shadow for the
+         bottom-sheet layout; restate them so the desktop card values above
+         don't leak into the mobile legacy sheet */
+      border-radius: 22px 22px 0 0;
+      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.15);
+    }
+
+    :global(.dynamic-panel.legacy) .popup-content {
+      padding: 20px 17px calc(20px + env(safe-area-inset-bottom));
+    }
+
+    :global(.dynamic-panel.legacy) .popup-header {
+      padding-right: 56px;
+      touch-action: none;
+    }
+
+    :global(.dynamic-panel.legacy) .location-row {
+      flex-wrap: wrap;
+    }
+
+    :global(.dynamic-panel.legacy) .location-text {
+      flex-basis: 100%;
+    }
+
+    :global(.dynamic-panel.legacy) .map-links {
+      flex-basis: 100%;
+    }
+
+    :global(.dynamic-panel.legacy) .maps-toggle {
+      display: none;
+    }
+
+    :global(.dynamic-panel.legacy) .map-links--below {
+      display: flex;
+    }
+
+    :global(.dynamic-panel.legacy) .events-container {
+      width: 100%;
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
+    }
+
+    :global(.maplibregl-popup-content .dynamic-panel.legacy.sheet-peeked) {
+      border-radius: 22px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+    }
+
+    :global(.dynamic-panel.legacy.sheet-peeked .floating-panel-content) {
+      padding: 0 !important;
+    }
+
+    :global(.dynamic-panel.legacy.sheet-peeked) .popup-content {
+      padding: 16px 12px 16px 17px;
+    }
+
+    :global(.dynamic-panel.legacy.sheet-peeked) .popup-header {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    :global(.dynamic-panel.legacy.sheet-peeked) .map-links {
+      display: none;
+    }
+
+    :global(.dynamic-panel.legacy.sheet-peeked) .location-title {
+      font-size: 17px;
+      display: block;
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    :global(.dynamic-panel.legacy.sheet-peeked) .popup-title {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

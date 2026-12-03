@@ -1,6 +1,10 @@
 <script lang="ts">
   import { metadata } from "$lib/metadata.js";
   import MapView from "$lib/components/MapView.svelte";
+  import { FilterState } from "$lib/components/filters/filter-state.svelte";
+
+  // Shared by the map chrome: one FilterState instance handed down to MapView
+  const filters = new FilterState();
 
   const { data } = $props();
   $effect(() => {
@@ -10,7 +14,7 @@
 </script>
 
 <div class="fullscreen-map">
-  <MapView />
+  <MapView {filters} />
 </div>
 
 <style>
