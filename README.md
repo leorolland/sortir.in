@@ -2,8 +2,6 @@
   <img src="md/logo.png" width="220" alt="sortir.in logo" />
 </div>
 
-# sortir.in
-
 <div align="center">
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
