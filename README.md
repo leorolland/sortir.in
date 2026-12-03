@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="md/logo.svg" width="140" alt="sortir.in logo" />
+  <img src="md/logo.png" width="220" alt="sortir.in logo" />
 </div>
 
 # sortir.in
