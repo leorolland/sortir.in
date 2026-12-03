@@ -9,6 +9,13 @@
   // Accept the selected date range as a prop
   export let selectedDateRange: Writable<DateRange>;
 
+  // Specific-day view (landing guichet `date` URL param): overrides the
+  // three ranges while set. The parent owns the state; the selector only
+  // reports intents back.
+  export let selectedDay: Date | null = null;
+  export let onPickRange: (range: DateRange) => void = () => {};
+  export let onClearDay: () => void = () => {};
+
   // Get the appropriate label based on time of day
   function getTodayLabel(): string {
     const now = new Date();
@@ -18,6 +25,16 @@
   }
 
   let todayLabel = getTodayLabel();
+
+  const dayChipFormatter = new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short'
+  });
+
+  $: dayChipLabel = selectedDay
+    ? dayChipFormatter.format(selectedDay).replace(/^./, (c) => c.toUpperCase())
+    : null;
 
   // Update the today label when mounted
   onMount(() => {
@@ -30,27 +47,38 @@
     <div class="date-range-options">
       <button
         class="date-range-option"
-        class:active={$selectedDateRange === DateRange.TODAY}
-        on:click={() => selectedDateRange.set(DateRange.TODAY)}
+        class:active={!selectedDay && $selectedDateRange === DateRange.TODAY}
+        on:click={() => onPickRange(DateRange.TODAY)}
       >
         {todayLabel}
       </button>
       <div class="separator"></div>
       <button
         class="date-range-option"
-        class:active={$selectedDateRange === DateRange.TOMORROW}
-        on:click={() => selectedDateRange.set(DateRange.TOMORROW)}
+        class:active={!selectedDay && $selectedDateRange === DateRange.TOMORROW}
+        on:click={() => onPickRange(DateRange.TOMORROW)}
       >
         Demain
       </button>
       <div class="separator"></div>
       <button
         class="date-range-option"
-        class:active={$selectedDateRange === DateRange.THIS_WEEK}
-        on:click={() => selectedDateRange.set(DateRange.THIS_WEEK)}
+        class:active={!selectedDay && $selectedDateRange === DateRange.THIS_WEEK}
+        on:click={() => onPickRange(DateRange.THIS_WEEK)}
       >
         Cette semaine
       </button>
+      {#if dayChipLabel}
+        <div class="separator"></div>
+        <button
+          class="date-range-option day-chip"
+          class:active={!!selectedDay}
+          on:click={onClearDay}
+          title="Revenir à aujourd'hui"
+        >
+          {dayChipLabel} ✕
+        </button>
+      {/if}
     </div>
   </FloatingPanel>
 </div>
@@ -93,6 +121,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    white-space: nowrap;
   }
 
   .date-range-option:hover {

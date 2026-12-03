@@ -5,8 +5,32 @@
   box-sizing: border-box;
 }
 
+/* The app is light-only (water.css's own dark mode would leave invisible
+   text on our white pages): pin the whole color scheme, and re-pin water's
+   variables to their light values even when the OS asks for dark */
 :root {
   --header-height: 60px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background-body: #fff;
+    --background: #efefef;
+    --background-alt: #f7f7f7;
+    --selection: #9e9e9e;
+    --text-main: #363636;
+    --text-bright: #000;
+    --text-muted: #70777f;
+    --links: #0076d1;
+    --focus: rgba(0, 150, 191, 0.67);
+    --border: #dbdbdb;
+    --code: #000;
+    --button-base: #d0cfcf;
+    --button-hover: #9b9b9b;
+    --form-placeholder: #949494;
+    --form-text: #1d1d1d;
+  }
 }
 
 html, body {
@@ -19,6 +43,11 @@ html, body {
    anymore): keep the map page light instead of water.css's dark blue */
 body:has(.fullscreen-map) {
   background-color: rgb(240 240 245);
+}
+
+/* Same for the landing page: its own white background, never water.css dark */
+body:has(.poster) {
+  background-color: #fff;
 }
 
 /* Standalone: invisible scroll extent — the system home-indicator bar only

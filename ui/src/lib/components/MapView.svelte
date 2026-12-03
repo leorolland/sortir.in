@@ -24,9 +24,9 @@
   } from '$lib/components/pins/svg/LabelBackground';
   import { writable, get } from 'svelte/store';
   import { untrack } from 'svelte';
-  import { DateRange, getDateWindow } from '$lib/utils/dateUtils';
+  import { DateRange, getDateWindow, getDateWindowForDay, parseDayString, toDayString } from '$lib/utils/dateUtils';
   import { eventsStore } from '$lib/stores/events';
-  import { kindFilter } from '$lib/stores/filters';
+  import { kindFilters } from '$lib/stores/filters';
   import { sheetState } from '$lib/stores/sheet';
   import { placeDisplayPhrase, reverseGeocode, type Place } from '$lib/utils/geocode';
   import { metadata } from '$lib/metadata.js';
@@ -35,9 +35,12 @@
 
   const initialView = parseViewState(window.location.search);
 
-  // Pins currently displayed: narrowed by the kind filter shared with the
-  // Suggestions pane (client-side, so toggling it needs no refetch)
-  const pins = $derived($kindFilter ? $pinsStore.filter((p) => p.kind === $kindFilter) : $pinsStore);
+  // Pins currently displayed: narrowed by the kind filters shared with the
+  // landing categories and the Suggestions pane (client-side, so toggling
+  // them needs no refetch)
+  const pins = $derived(
+    $kindFilters.length > 0 ? $pinsStore.filter((p) => $kindFilters.includes(p.kind)) : $pinsStore
+  );
   let map = $state<MaplibreMap | undefined>(undefined);
   let sidebarCollapsed = $state<boolean>(window.innerWidth < 768);
   const initialCenter: [number, number] = initialView.center
@@ -136,6 +139,12 @@
   // Create a store for the selected date range
   export const selectedDateRange = writable<DateRange>(initialView.range ?? DateRange.TODAY);
 
+  // Specific-day view (URL `date` param, set by the landing guichet):
+  // overrides selectedDateRange while set, the window is that day 3am–3am.
+  let selectedDay = $state<Date | null>(
+    initialView.day ? parseDayString(initialView.day) : null
+  );
+
   // Mirrors the current view (position, zoom, range, focused pin) into the
   // URL so it can be copied and reopened as-is (ADR 0005). replaceState keeps
   // the address bar in sync without polluting history; pushState is reserved
@@ -158,6 +167,7 @@
       center: { lat: center.lat, lon: center.lng },
       zoom: map.getZoom(),
       range: get(selectedDateRange),
+      day: selectedDay ? toDayString(selectedDay) : null,
       // untrack: a pin focus must not re-run the caller effect (and refetch pins)
       pin: untrack(() => selectedPin)?.loc ?? null
     });
@@ -229,6 +239,7 @@
       }
 
       selectedDateRange.set(view.range ?? DateRange.TODAY);
+      selectedDay = view.day ? parseDayString(view.day) : null;
       selectedPin = view.pin ? { loc: view.pin } : null;
     };
 
@@ -308,7 +319,9 @@
 
     syncUrl('replace');
 
-    const window = getDateWindow($selectedDateRange);
+    const window = selectedDay
+      ? getDateWindowForDay(selectedDay)
+      : getDateWindow($selectedDateRange);
     await pinsStore.loadPins(map.getBounds(), window);
     eventsStore.getEventsInBounds(map.getBounds(), window);
 
@@ -444,7 +457,15 @@
     onEventClick={focusEvent}
   />
 
-  <DateRangeSelector selectedDateRange={selectedDateRange} />
+  <DateRangeSelector
+    selectedDateRange={selectedDateRange}
+    selectedDay={selectedDay}
+    onPickRange={(range) => {
+      selectedDay = null;
+      selectedDateRange.set(range);
+    }}
+    onClearDay={() => (selectedDay = null)}
+  />
 
   <AppVersion />
 
@@ -579,6 +600,7 @@
         <EventPopup
           pin={selectedPin ?? undefined}
           dateRange={$selectedDateRange}
+          day={selectedDay}
           onclose={() => (popupOpen = false)}
         />
       {/snippet}

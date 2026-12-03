@@ -9,10 +9,18 @@ import (
 
 // ShortPlaceTitle reduces a venue name to its two or three most identifying
 // words, used as the label displayed on the pin ("Cinéma Saint-André des
-// Prés" → "Saint André", "Librairie Le Delta" → "Le Delta"). Empty input
-// yields an empty label.
+// Prés" → "Saint André", "Librairie Le Delta" → "Le Delta"). Dash-only
+// separators are ignored and stray dashes or spaces at the edges are
+// trimmed. Empty input yields an empty label.
 func ShortPlaceTitle(place string) string {
 	words := strings.Fields(place)
+	kept := make([]string, 0, len(words))
+	for _, word := range words {
+		if hasLetterOrDigit(word) {
+			kept = append(kept, word)
+		}
+	}
+	words = kept
 	if len(words) == 0 {
 		return ""
 	}
@@ -78,6 +86,10 @@ func ShortPlaceTitle(place string) string {
 	if runes := []rune(label); len(runes) > 24 {
 		label = strings.TrimRight(string(runes[:21]), "- ") + "…"
 	}
+	label = strings.Trim(label, " -–—")
+	if label == "" {
+		return ""
+	}
 
 	return label
 }
@@ -139,6 +151,17 @@ func isVenueTypeWord(word string) bool {
 
 func isTrailingStopWord(word string) bool {
 	return trailingStopWords[foldWord(word)]
+}
+
+// hasLetterOrDigit reports whether a token carries content: lone dashes
+// used as separators ("Espace 1789 - Salle 2") are not words.
+func hasLetterOrDigit(s string) bool {
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return true
+		}
+	}
+	return false
 }
 
 // foldWord lowercases and strips accents, so "Cinéma" and "cinema" match.

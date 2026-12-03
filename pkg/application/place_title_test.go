@@ -87,6 +87,18 @@ func TestShortPlaceTitle(t *testing.T) {
 			place:    "Place du Marché",
 			expected: "Place du Marché",
 		},
+		"dash-only separators are ignored": {
+			place:    "Café — Le Forum",
+			expected: "Le Forum",
+		},
+		"trailing dash is trimmed": {
+			place:    "Cinéma Saint-André des Prés -",
+			expected: "Saint-André",
+		},
+		"dashes only yields no label": {
+			place:    "— – -",
+			expected: "",
+		},
 	}
 
 	for name, tc := range testCases {

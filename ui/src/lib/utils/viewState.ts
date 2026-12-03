@@ -1,4 +1,4 @@
-import { DateRange } from './dateUtils';
+import { DateRange, parseDayString } from './dateUtils';
 
 /**
  * Map view state mirrored into the URL query string so a copied URL reopens
@@ -7,6 +7,7 @@ import { DateRange } from './dateUtils';
  * - `lat`, `lng`: map center (6 decimals, ~0.1 m)
  * - `z`: zoom (2 decimals)
  * - `range`: DateRange value, omitted when it is the default (`today`)
+ * - `date`: "YYYY-MM-DD" specific-day view, overrides `range` when present
  * - `pin=<lat>,<lon>`: focused pin location, full float precision — the
  *   events filter compares `loc.lat`/`loc.lon` exactly, so no rounding
  *
@@ -16,6 +17,7 @@ export type MapViewState = {
   center: { lat: number; lon: number };
   zoom: number;
   range: DateRange | null;
+  day: string | null;
   pin: { lat: number; lon: number } | null;
 };
 
@@ -65,6 +67,11 @@ export function parseViewState(search: string): Partial<MapViewState> {
     view.range = range as DateRange;
   }
 
+  const day = params.get('date');
+  if (day && parseDayString(day)) {
+    view.day = day;
+  }
+
   const pin = parsePin(params.get('pin'));
   if (pin) view.pin = pin;
 
@@ -86,10 +93,17 @@ export function writeViewState(params: URLSearchParams, view: MapViewState): voi
   params.set('lng', String(roundTo(view.center.lon, 6)));
   params.set('z', String(roundTo(view.zoom, 2)));
 
-  if (view.range && view.range !== DateRange.TODAY) {
-    params.set('range', view.range);
-  } else {
+  // A specific day overrides the range selector entirely
+  if (view.day && parseDayString(view.day)) {
+    params.set('date', view.day);
     params.delete('range');
+  } else {
+    params.delete('date');
+    if (view.range && view.range !== DateRange.TODAY) {
+      params.set('range', view.range);
+    } else {
+      params.delete('range');
+    }
   }
 
   if (view.pin) {

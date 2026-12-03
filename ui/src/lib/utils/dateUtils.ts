@@ -33,7 +33,7 @@ export function getDateWindow(range: DateRange): DateWindow {
     }
     case DateRange.TOMORROW: {
       // Tomorrow's day and its night, from 3am to 3am
-      return { min: dayAt3am(now, 1), max: dayAt3am(now, 2) };
+      return getDateWindowForDay(dayAt3am(now, 1));
     }
     case DateRange.THIS_WEEK: {
       // Until Monday 3am: the next Sunday's night belongs to the week
@@ -41,6 +41,57 @@ export function getDateWindow(range: DateRange): DateWindow {
       return { min, max: dayAt3am(now, daysToSunday + 1) };
     }
   }
+}
+
+/**
+ * Window for one specific calendar day: [3am that day, 3am the next day],
+ * the same semantics as TOMORROW — night activities belong to the day that
+ * started them.
+ */
+export function getDateWindowForDay(day: Date): DateWindow {
+  return { min: dayAt3am(day, 0), max: dayAt3am(day, 1) };
+}
+
+/**
+ * Local date as "YYYY-MM-DD", the format carried by the map URL `date`
+ * parameter (specific-day view).
+ */
+export function toDayString(day: Date): string {
+  const year = day.getFullYear();
+  const month = (day.getMonth() + 1).toString().padStart(2, '0');
+  const dayOfMonth = day.getDate().toString().padStart(2, '0');
+  return `${year}-${month}-${dayOfMonth}`;
+}
+
+/**
+ * Inverse of toDayString: local date at midnight, or null for malformed or
+ * impossible values ("2026-02-30" rolls over and is rejected).
+ */
+export function parseDayString(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+/**
+ * Label for the TODAY range: the day reads as "Ce soir" from late afternoon
+ * until the 3am window edge, matching the map's date selector.
+ */
+export function getTodayRangeLabel(): string {
+  const hour = new Date().getHours();
+  return hour >= 16 || hour < 4 ? 'Ce soir' : "Aujourd'hui";
 }
 
 /**

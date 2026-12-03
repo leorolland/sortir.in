@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getDateWindow, type DateRange } from "$lib/utils/dateUtils";
+  import { getDateWindow, getDateWindowForDay, type DateRange } from "$lib/utils/dateUtils";
   import FloatingPanel from "./FloatingPanel.svelte";
   import type { FocusedPin } from "$lib/stores/pins";
   import { eventsStore } from "$lib/stores/events";
@@ -12,6 +12,8 @@
 
   export let pin: FocusedPin | undefined = undefined;
   export let dateRange: DateRange;
+  // Specific-day view overrides dateRange when set (same contract as MapView)
+  export let day: Date | null = null;
   export let onclose: () => void = () => {};
 
   // Local state
@@ -44,22 +46,28 @@
     if (unsubscribe) unsubscribe();
   });
 
-  function loadEventsForPin(currentPin: FocusedPin, currentDateRange: DateRange) {
+  function loadEventsForPin(
+    currentPin: FocusedPin,
+    currentDateRange: DateRange,
+    currentDay: Date | null
+  ) {
     loading = true;
     mapsOpen = false;
     linkCopied = false;
     clearTimeout(copiedTimer);
     sheetState.set('normal');
 
-    const window = getDateWindow(currentDateRange);
+    const window = currentDay
+      ? getDateWindowForDay(currentDay)
+      : getDateWindow(currentDateRange);
 
     // Load events for this location and kind
     eventsStore.loadEventsForLocation(currentPin.loc, window);
   }
 
-  // When pin or dateRange changes, load events for this location
-  $: if (pin && dateRange) {
-    loadEventsForPin(pin, dateRange);
+  // When pin or the time selection changes, load events for this location
+  $: if (pin && (dateRange || day)) {
+    loadEventsForPin(pin, dateRange, day);
   }
 
   async function sharePage() {

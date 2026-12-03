@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getRelativeTimeDisplay } from '$lib/utils/dateUtils';
   import { kindLabel } from '$lib/utils/kinds';
-  import { kindFilter } from '$lib/stores/filters';
+  import { kindFilters } from '$lib/stores/filters';
   import FloatingPanel from './FloatingPanel.svelte';
   import CrossIcon from './CrossIcon.svelte';
   import type { EventsResponse } from '$lib/pocketbase/generated-types';
@@ -44,10 +44,12 @@
 
   $: kinds = Object.keys(groupedEvents);
 
-  // Ignore a stale selection (kind no longer present after a map move)
+  // Ignore stale selections (kinds no longer present after a map move)
   $: visibleGroups =
-    $kindFilter && groupedEvents[$kindFilter]
-      ? { [$kindFilter]: groupedEvents[$kindFilter] }
+    $kindFilters.length > 0
+      ? Object.fromEntries(
+          Object.entries(groupedEvents).filter(([kind]) => $kindFilters.includes(kind))
+        )
       : groupedEvents;
 
   function timeLabel(event: SidebarEvent): string {
@@ -72,15 +74,17 @@
       >
         ≡
       </button>
-      {#if $kindFilter}
+      {#if $kindFilters.length > 0}
         <button
           type="button"
           class="clear-filter-button"
-          onclick={() => kindFilter.set(null)}
-          aria-label="Annuler le filtre"
+          onclick={() => kindFilters.clear()}
+          aria-label="Annuler les filtres"
         >
-          <span class="clear-filter-label">{kindLabel($kindFilter)}</span>
-          <span class="clear-filter-count">1</span>
+          <span class="clear-filter-label">
+            {$kindFilters.length === 1 ? kindLabel($kindFilters[0]) : `${$kindFilters.length} filtres`}
+          </span>
+          <span class="clear-filter-count">{$kindFilters.length}</span>
           <CrossIcon size={12} />
         </button>
       {/if}
@@ -95,8 +99,8 @@
             <button
               type="button"
               class="kind-chip"
-              class:active={$kindFilter === null}
-              onclick={() => kindFilter.set(null)}
+              class:active={$kindFilters.length === 0}
+              onclick={() => kindFilters.clear()}
             >
               Tout
             </button>
@@ -104,8 +108,8 @@
               <button
                 type="button"
                 class="kind-chip"
-                class:active={$kindFilter === kind}
-                onclick={() => kindFilter.set($kindFilter === kind ? null : kind)}
+                class:active={$kindFilters.includes(kind)}
+                onclick={() => kindFilters.toggle(kind)}
               >
                 {kindLabel(kind)}
               </button>

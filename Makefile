@@ -18,8 +18,9 @@ install:
 dev: ui/build
 	$(MODD)
 
+# --host: listen on the LAN too, to test from a phone (vite proxies /api to the local backend)
 dev-ui:
-	cd ui && $(NPM) run dev
+	cd ui && $(NPM) run dev -- --host
 
 # Rebuild the UI only when any source file changes
 UI_SRC_FILES := $(shell find ui -type f -not -path "ui/node_modules/*" -not -path "ui/build/*")

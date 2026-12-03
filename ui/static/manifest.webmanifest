@@ -3,8 +3,8 @@
   "short_name": "sortir.in",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f0f0f5",
-  "theme_color": "#f0f0f5",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "/apple-touch-icon.png",
