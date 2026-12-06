@@ -27,7 +27,7 @@
   import { get } from 'svelte/store';
   import { DateRange, getDateWindow, getDateWindowForDay, parseDayString, toDayString } from '$lib/utils/dateUtils';
   import { eventsStore } from '$lib/stores/events';
-  import { kindFilters, DEFAULT_KINDS } from '$lib/stores/filters';
+  import { kindFilters } from '$lib/stores/filters';
   import { parseKindsParam } from '$lib/utils/kinds';
   import { CATEGORIES } from '$lib/utils/categories';
   import { sheetState } from '$lib/stores/sheet';
@@ -228,17 +228,10 @@
     if (ou) params.set('ou', ou);
     else params.delete('ou');
 
-    // Same for the kind pick: absent = the arts default, `tout` = every kind
+    // Same for the kind pick: absent = the default (every kind)
     const kinds = get(kindFilters);
-    if (kinds.length === 0) params.set('quoi', 'tout');
-    else if (
-      kinds.length === DEFAULT_KINDS.length &&
-      kinds.every((kind) => DEFAULT_KINDS.includes(kind))
-    ) {
-      params.delete('quoi');
-    } else {
-      params.set('quoi', kinds.join(','));
-    }
+    if (kinds.length === 0) params.delete('quoi');
+    else params.set('quoi', kinds.join(','));
 
     const query = params.toString();
     const url = `${window.location.pathname}${query ? `?${query}` : ''}`;

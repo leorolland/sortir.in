@@ -23,7 +23,7 @@ export function kindLabel(kind: string): string {
 
 // Parses a `quoi` URL value (ADR 0011) into a kind list: `tout`/empty means
 // every kind, a category id expands to its kinds, anything else is a
-// comma-separated kind list. null = no kind pick (the arts default).
+// comma-separated kind list. null = no kind pick (the default: every kind).
 export function parseKindsParam(
   param: string | null,
   categories: { id: string; kinds: string[] }[],

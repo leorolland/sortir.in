@@ -1,5 +1,5 @@
 import { base } from "$app/paths";
-import { kindFilters, DEFAULT_KINDS } from "$lib/stores/filters";
+import { kindFilters } from "$lib/stores/filters";
 import { CATEGORIES, type Category } from "$lib/utils/categories";
 import { DateRange, getTodayRangeLabel, toDayString } from "$lib/utils/dateUtils";
 import { reverseGeocode, placeDisplayPhrase } from "$lib/utils/geocode";
@@ -115,8 +115,7 @@ export class FilterState {
   pristine = $derived.by(() => {
     const kinds = this.kinds;
     return (
-      kinds.length === DEFAULT_KINDS.length &&
-      kinds.every((kind) => DEFAULT_KINDS.includes(kind)) &&
+      kinds.length === 0 &&
       this.range === DateRange.TODAY &&
       !this.dayMode &&
       this.pickedDay === null &&
@@ -165,9 +164,9 @@ export class FilterState {
     this.openEditor = this.openEditor === editor ? null : editor;
   }
 
-  // Back to the ADR 0011 defaults (arts category, today, France)
+  // Back to the ADR 0011 defaults (n'importe quoi, today, France)
   resetFilters() {
-    kindFilters.set([...DEFAULT_KINDS]);
+    kindFilters.set([]);
     this.range = DateRange.TODAY;
     this.dayMode = false;
     this.pickedDay = null;
@@ -268,24 +267,26 @@ export class FilterState {
 
   // URL contract (ADR 0011): the three picks anchor as `quoi`, `quand`, `ou`
   // — names mirroring the fields, disjoint from the map params. A missing
-  // param always means "the default" (arts category, today, France), never
-  // an explicit pick: "tout" is its own value.
+  // param always means "the default" (n'importe quoi, today, France), never
+  // an explicit pick: `tout` still parses for links shared before the
+  // default became the empty filter itself.
   static RANGE_PARAMS: Partial<Record<DateRange, string>> = {
+    [DateRange.TODAY]: "aujourdhui",
     [DateRange.TOMORROW]: "demain",
     [DateRange.THIS_WEEK]: "semaine",
     [DateRange.TWO_WEEKS]: "quinzaine",
   };
 
   urlWhat(): string | null {
-    if (this.kinds.length === 0) return "tout";
+    if (this.kinds.length === 0) return null;
     const category = categoryForKinds(this.kinds);
-    if (category && category.kinds.length === this.kinds.length)
-      return category.id === CATEGORIES[0].id ? null : category.id;
+    if (category && category.kinds.length === this.kinds.length) return category.id;
     return this.kinds.join(",");
   }
 
   urlWhen(): string | null {
     if (this.dayMode) return this.pickedDay ? toDayString(this.pickedDay) : null;
+    if (this.range === DateRange.TODAY) return null;
     return FilterState.RANGE_PARAMS[this.range] ?? null;
   }
 

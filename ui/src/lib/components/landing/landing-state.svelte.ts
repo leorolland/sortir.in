@@ -1,7 +1,7 @@
 import { base } from "$app/paths";
 import { client } from "$lib/pocketbase";
 import type { EventsResponse } from "$lib/pocketbase/generated-types";
-import { kindFilters, DEFAULT_KINDS } from "$lib/stores/filters";
+import { kindFilters } from "$lib/stores/filters";
 import { CATEGORIES } from "$lib/utils/categories";
 import {
   DateRange,
@@ -37,7 +37,7 @@ export class LandingState extends FilterState {
       // store to the URL's `quoi` or the site default — a stale pick left by
       // the map must not resurface here (ADR 0011)
       const quoi = this.parseWhat(params.get("quoi"));
-      kindFilters.set(quoi ?? [...DEFAULT_KINDS]);
+      kindFilters.set(quoi ?? []);
       this.parseWhen(params.get("quand"));
       this.parseWhere(params.get("ou"));
       this.syncUrl();
