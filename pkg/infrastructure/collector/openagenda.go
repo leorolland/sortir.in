@@ -254,7 +254,11 @@ func openAgendaRecordToEvent(record openAgendaRecord, kind application.Kind, beg
 		Genres:        genres,
 		Begin:         begin,
 		End:           end,
-		Loc:           application.EventLocation{Lat: record.LocationCoords.Lat, Lon: record.LocationCoords.Lon},
+		Loc: application.EventLocation{
+			Lat:  record.LocationCoords.Lat,
+			Lon:  record.LocationCoords.Lon,
+			City: strings.TrimSpace(record.LocationCity),
+		},
 		Place:         record.LocationName,
 		Address:       openAgendaAddress(record),
 		Price:         price,

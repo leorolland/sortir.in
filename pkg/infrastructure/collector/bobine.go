@@ -186,8 +186,9 @@ func toBobineEvents(bobineResp []bobineResponse) ([]application.Event, error) {
 					Begin:  showtime.Showtime,
 					End:    endTime,
 					Loc: application.EventLocation{
-						Lat: theater.Latitude,
-						Lon: theater.Longitude,
+						Lat:  theater.Latitude,
+						Lon:  theater.Longitude,
+						City: cityFromFrenchAddress(theater.Address),
 					},
 					Place:         theater.Name,
 					Address:       theater.Address,

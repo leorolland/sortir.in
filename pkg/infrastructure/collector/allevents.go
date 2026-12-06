@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/leorolland/sortir.in/pkg/application"
@@ -133,6 +134,7 @@ type allEventsCategoryQueryResult struct {
 	Categories []string `json:"categories"` // Kind candidates
 	Venue      struct {
 		Street    string `json:"street"` // Address
+		City      string `json:"city"`
 		Latitude  string `json:"latitude"`
 		Longitude string `json:"longitude"`
 	} `json:"venue"`
@@ -158,6 +160,7 @@ type allEventsMobileQueryResult struct {
 	Location  *string `json:"location"` // Place
 	Venue     struct {
 		Street    string `json:"street"` // Address
+		City      string `json:"city"`
 		Latitude  string `json:"latitude"`
 		Longitude string `json:"longitude"`
 	} `json:"venue"`
@@ -282,8 +285,9 @@ func categoryQueryToEvents(allEventsResp allEventsCategoryQueryResponse) ([]appl
 			Begin:  startTime,
 			End:    endTime,
 			Loc: application.EventLocation{
-				Lat: lat,
-				Lon: lon,
+				Lat:  lat,
+				Lon:  lon,
+				City: strings.TrimSpace(eventData.Venue.City),
 			},
 			Place:         place,
 			Address:       eventData.Venue.Street,
@@ -409,8 +413,9 @@ func mobileQueryToEvents(allEventsResp allEventsMobileQueryResponse) ([]applicat
 			Begin:  startTime,
 			End:    endTime,
 			Loc: application.EventLocation{
-				Lat: lat,
-				Lon: lon,
+				Lat:  lat,
+				Lon:  lon,
+				City: strings.TrimSpace(eventData.Venue.City),
 			},
 			Place:         place,
 			Address:       eventData.Venue.Street,

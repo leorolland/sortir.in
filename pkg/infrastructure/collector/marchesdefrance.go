@@ -231,7 +231,7 @@ func expandMarket(row marcheDeFranceRow, name string, now time.Time, paris *time
 			Kind:    application.KindMarket,
 			Begin:   begin,
 			End:     end,
-			Loc:     application.EventLocation{Lat: row.lat, Lon: row.lon},
+			Loc:     application.EventLocation{Lat: row.lat, Lon: row.lon, City: row.commune},
 			Place:   row.adresse,
 			Address: row.commune,
 			Source:  marcheDeFranceURL(row.slug),

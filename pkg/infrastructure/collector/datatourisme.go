@@ -325,6 +325,7 @@ func dataTourismeEventToEvents(doc dataTourismeEvent, now time.Time, paris *time
 	genres := dataTourismeGenres(doc.Type)
 	image := dataTourismeImage(doc)
 	address := dataTourismeAddressLine(doc.IsLocatedAt.Address)
+	city := dataTourismeCity(doc.IsLocatedAt.Address)
 	// The data.datatourisme.fr URI is a last resort: the homepage of the
 	// contact is the original page of the event on the publisher's site.
 	source := doc.URI
@@ -349,7 +350,7 @@ func dataTourismeEventToEvents(doc dataTourismeEvent, now time.Time, paris *time
 			Genres:  genres,
 			Begin:   begin,
 			End:     end,
-			Loc:     application.EventLocation{Lat: doc.IsLocatedAt.Geo.Latitude, Lon: doc.IsLocatedAt.Geo.Longitude},
+			Loc:     application.EventLocation{Lat: doc.IsLocatedAt.Geo.Latitude, Lon: doc.IsLocatedAt.Geo.Longitude, City: city},
 			Address: address,
 			Source:  source,
 			Img:     image,
@@ -601,8 +602,21 @@ func dataTourismeHomepage(raw json.RawMessage) string {
 	return ""
 }
 
-func dataTourismeAddressLine(address *dataTourismeAddress) string {
+// dataTourismeCity returns the event's city: the structured address city
+// label when present, falling back to the locality free-text field.
+func dataTourismeCity(address *dataTourismeAddress) string {
 	if address == nil {
+		return ""
+	}
+	if address.City != nil {
+		if city := address.City.Label.French(); city != "" {
+			return city
+		}
+	}
+	return string(address.Locality)
+}
+
+func dataTourismeAddressLine(address *dataTourismeAddress) string {	if address == nil {
 		return ""
 	}
 

@@ -212,6 +212,9 @@ func TestExpandMarket(t *testing.T) {
 		if events[0].Place != "" || events[0].Address != "" {
 			t.Errorf("unexpected place/address: %q / %q", events[0].Place, events[0].Address)
 		}
+		if events[0].Loc.City != "" {
+			t.Errorf("unexpected city for a row without a commune: %q", events[0].Loc.City)
+		}
 	})
 
 	t.Run("today's market still running is kept, finished one is dropped", func(t *testing.T) {
@@ -288,6 +291,9 @@ func TestMarchesDeFranceRowsToEvents(t *testing.T) {
 	}
 	if samediVilleB[0].Address != "Ville-B" {
 		t.Errorf("unexpected address: %q", samediVilleB[0].Address)
+	}
+	if samediVilleB[0].Loc.City != "Ville-B" {
+		t.Errorf("unexpected city: got %q, want %q", samediVilleB[0].Loc.City, "Ville-B")
 	}
 
 	for _, name := range []string{"Marché mystère", "Marché perdu", "Marché nocturne", "Marché d'hiver"} {

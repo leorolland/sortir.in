@@ -287,8 +287,9 @@ func createEvent(eventFields parisEventsFields, startTime, endTime time.Time, la
 		Begin:  startTime,
 		End:    endTime,
 		Loc: application.EventLocation{
-			Lat: lat,
-			Lon: lon,
+			Lat:  lat,
+			Lon:  lon,
+			City: strings.TrimSpace(eventFields.AddressCity),
 		},
 		Place:         eventFields.AddressName,
 		Address:       fmt.Sprintf("%s, %s %s", eventFields.AddressStreet, eventFields.AddressZipcode, eventFields.AddressCity),

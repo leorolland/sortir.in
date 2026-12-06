@@ -115,6 +115,9 @@ func TestOpenAgendaRecordsToEvents(t *testing.T) {
 	if jeudi.Place != "La Manufacture Chanson" {
 		t.Errorf("unexpected place: %q", jeudi.Place)
 	}
+	if jeudi.Loc.City != "Paris" {
+		t.Errorf("unexpected city: got %q, want %q", jeudi.Loc.City, "Paris")
+	}
 
 	if expositionCount != 23 {
 		t.Errorf("expected 23 exposition occurrences, got %d", expositionCount)
@@ -135,6 +138,9 @@ func TestOpenAgendaRecordsToEvents(t *testing.T) {
 
 	if paradoxe == nil {
 		t.Fatalf("expected the PARADOXE events")
+	}
+	if paradoxe.Loc.City != "Malakoff" {
+		t.Errorf("unexpected city: got %q, want %q", paradoxe.Loc.City, "Malakoff")
 	}
 	if paradoxe.Kind != application.KindTheater {
 		t.Errorf("unexpected kind: got %q, want %q", paradoxe.Kind, application.KindTheater)
@@ -260,6 +266,25 @@ func TestOpenAgendaRecordToEventsEdgeCases(t *testing.T) {
 		}
 		if !events[0].End.Equal(events[0].Begin) {
 			t.Errorf("expected end to fall back to begin, got %v", events[0].End)
+		}
+	})
+
+	t.Run("missing city is empty", func(t *testing.T) {
+		timings := `[{"begin": "2026-10-15T20:00:00+02:00", "end": "2026-10-15T22:00:00+02:00"}]`
+		record := openAgendaRecord{
+			UID:            "9",
+			Title:          "No city",
+			LocationCoords: coords,
+			FirstDateBegin: "2026-10-15T20:00:00+02:00",
+			FirstDateEnd:   "2026-10-15T22:00:00+02:00",
+			Timings:        &timings,
+		}
+		events := openAgendaRecordToEvents(record, now)
+		if len(events) != 1 {
+			t.Fatalf("expected 1 event, got %d", len(events))
+		}
+		if events[0].Loc.City != "" {
+			t.Errorf("expected an empty city, got %q", events[0].Loc.City)
 		}
 	})
 

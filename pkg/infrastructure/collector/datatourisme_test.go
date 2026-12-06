@@ -127,6 +127,9 @@ func TestDataTourismeEventsToEvents(t *testing.T) {
 	if atelier[0].Address != "1 Place de la Gare, 35160, Montfort-sur-Meu" {
 		t.Errorf("unexpected address: %q", atelier[0].Address)
 	}
+	if atelier[0].Loc.City != "Montfort-sur-Meu" {
+		t.Errorf("unexpected city: got %q, want %q", atelier[0].Loc.City, "Montfort-sur-Meu")
+	}
 	if atelier[0].Loc.Lat != 48.1388618 || atelier[0].Loc.Lon != -1.9489967 {
 		t.Errorf("unexpected location: %v", atelier[0].Loc)
 	}
@@ -302,6 +305,28 @@ func TestDataTourismeEventToEventsEdgeCases(t *testing.T) {
 		}
 		if events[0].Address != "35000, Rennes" {
 			t.Errorf("unexpected address fallback: %q", events[0].Address)
+		}
+		if events[0].Loc.City != "Rennes" {
+			t.Errorf("unexpected city fallback to the locality: got %q, want %q", events[0].Loc.City, "Rennes")
+		}
+	})
+
+	t.Run("address without city is empty", func(t *testing.T) {
+		doc := dataTourismeEvent{
+			URI:   "https://data.datatourisme.fr/38/x",
+			Label: dataTourismeLabel{"@fr": "No city"},
+			IsLocatedAt: &dataTourismeLocation{
+				Geo:     &dataTourismeGeo{Latitude: 48.1, Longitude: -1.6},
+				Address: &dataTourismeAddress{Street: addressLines{"1 Rue de la Gare"}, Postal: "35000"},
+			},
+			TakesPlaceAt: json.RawMessage(`{"startDate": "2026-10-10", "endDate": "2026-10-10"}`),
+		}
+		events := dataTourismeEventToEvents(doc, now, paris)
+		if len(events) != 1 {
+			t.Fatalf("expected 1 event, got %d", len(events))
+		}
+		if events[0].Loc.City != "" {
+			t.Errorf("expected an empty city, got %q", events[0].Loc.City)
 		}
 	})
 
