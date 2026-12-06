@@ -29,6 +29,7 @@ func main() {
 		collector.NewInfomaniakCollector(),
 		collector.NewOpenAgendaCollector(),
 		collector.NewDataTourismeCollector(),
+		collector.NewJDSCollector(),
 	)
 
 	eventSaver := pb.NewPBClient("http://localhost:8090")

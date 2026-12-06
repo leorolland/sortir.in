@@ -1,0 +1,929 @@
+<!DOCTYPE html><html lang="fr"><head><!--
+    Initialisation de la CMP Didomi et de l'API IAB TCF.
+
+    Ce bloc est le chargeur fourni par Didomi. Il crée le point d'accès __tcfapi,
+    puis charge de manière asynchrone la notice configurée dans le back-office
+    Didomi. Les deux identifiants passés à la fin correspondent à l'organisation
+    et à la notice JDS. Éviter de modifier ce bloc manuellement : en cas de mise à
+    jour, récupérer la nouvelle version depuis la console Didomi.
+-->
+<script type="text/javascript">window.gdprAppliesGlobally=true;(function(){function a(e){if(!window.frames[e]){if(document.body&&document.body.firstChild){var t=document.body;var n=document.createElement("iframe");n.style.display="none";n.name=e;n.title=e;t.insertBefore(n,t.firstChild)}
+      else{setTimeout(function(){a(e)},5)}}}function e(n,r,o,c,s){function e(e,t,n,a){if(typeof n!=="function"){return}if(!window[r]){window[r]=[]}var i=false;if(s){i=s(e,t,n)}if(!i){window[r].push({command:e,parameter:t,callback:n,version:a})}}e.stub=true;function t(a){if(!window[n]||window[n].stub!==true){return}if(!a.data){return}
+        var i=typeof a.data==="string";var e;try{e=i?JSON.parse(a.data):a.data}catch(t){return}if(e[o]){var r=e[o];window[n](r.command,r.parameter,function(e,t){var n={};n[c]={returnValue:e,success:t,callId:r.callId};a.source.postMessage(i?JSON.stringify(n):n,"*")},r.version)}}
+        if(typeof window[n]!=="function"){window[n]=e;if(window.addEventListener){window.addEventListener("message",t,false)}else{window.attachEvent("onmessage",t)}}}e("__tcfapi","__tcfapiBuffer","__tcfapiCall","__tcfapiReturn");a("__tcfapiLocator");(function(e,tgt){
+        var t=document.createElement("script");t.id="spcloader";t.type="text/javascript";t.async=true;t.src="https://sdk.privacy-center.org/"+e+"/loader.js?target_type=notice&target="+tgt;t.charset="utf-8";var n=document.getElementsByTagName("script")[0];n.parentNode.insertBefore(t,n)})("9d946103-8843-4a4e-ab0b-8e61ea84e891","Qr7JnTUV")})();</script>
+
+<script>
+    /*
+     * Les fonctions ajoutées à didomiOnReady sont exécutées lorsque le SDK
+     * Didomi a fini de charger sa configuration et peut fournir les choix du
+     * visiteur. Ce tableau peut recevoir plusieurs traitements indépendants.
+     */
+    window.didomiOnReady = window.didomiOnReady || [];
+
+    /*
+     * Carte d'hébergements Stay22
+     * ----------------------------
+     * Les iframes sont rendues dans article.php avec une URL dans data-src,
+     * sans attribut src. Le navigateur ne contacte donc pas Stay22 et aucun
+     * traceur Stay22 ne peut être déposé avant la décision de l'utilisateur.
+     *
+     * Le chargement dépend des trois finalités déclarées pour Stay22 :
+     * - cookies : consentement au stockage ou à l'accès sur le terminal ;
+     * - measure_content_performance : consentement à la mesure de contenu ;
+     * - measure_ad_performance : absence d'opposition à l'intérêt légitime.
+     *
+     * On vérifie leur statut global plutôt que le statut du vendor. Cela permet
+     * de respecter séparément les bases légales configurées dans Didomi.
+     */
+    window.didomiOnReady.push(function (Didomi) {
+        function initStay22Consent() {
+            // Une page peut contenir aucune, une ou plusieurs cartes Stay22.
+            var maps = document.querySelectorAll('[data-stay22-map]');
+            var bookingBanners = document.querySelectorAll('.booking-banner');
+
+            function setBookingBannersVisible(visible) {
+                bookingBanners.forEach(function (banner) {
+                    banner.hidden = !visible;
+                });
+            }
+
+            /*
+             * Sans coordonnées ou sans configuration Stay22, article.php ne
+             * génère aucune carte. La bannière Booking devient alors le seul
+             * bloc d'hébergement disponible.
+             */
+            if (!maps.length) {
+                setBookingBannersVisible(true);
+                return;
+            }
+
+            var stay22PurposeIds = [
+                'cookies',
+                'measure_content_performance',
+                'measure_ad_performance'
+            ];
+
+            function updateStay22Maps() {
+                /*
+                 * getCurrentUserStatus() fournit le statut global calculé par
+                 * Didomi pour chaque finalité, quelle que soit sa base légale :
+                 * - une finalité opt-in vaut true après consentement ;
+                 * - une finalité fondée sur l'intérêt légitime vaut true tant
+                 *   que l'utilisateur ne s'y est pas opposé ;
+                 * - un statut absent ou encore inconnu est considéré comme false.
+                 */
+                var userStatus = Didomi.getCurrentUserStatus();
+                var purposes = userStatus && userStatus.purposes ? userStatus.purposes : {};
+                var stay22Allowed = stay22PurposeIds.every(function (purposeId) {
+                    return purposes[purposeId] && purposes[purposeId].enabled === true;
+                });
+                var mapActivated = false;
+
+                maps.forEach(function (container) {
+                    var iframe = container.querySelector('iframe[data-src]');
+                    if (!iframe) {
+                        container.hidden = true;
+                        return;
+                    }
+
+                    if (stay22Allowed) {
+                        // Activer l'iframe une seule fois lorsque tout est permis.
+                        if (!iframe.hasAttribute('src')) {
+                            iframe.setAttribute('src', iframe.getAttribute('data-src'));
+                        }
+                        container.hidden = false;
+                        mapActivated = mapActivated || iframe.hasAttribute('src');
+                    }
+                    else {
+                        /*
+                         * Refus, opposition, retrait ou choix encore inconnu :
+                         * retirer src coupe le chargement de Stay22 et empêche
+                         * tout nouveau contact avec le service tiers.
+                         */
+                        iframe.removeAttribute('src');
+                        container.hidden = true;
+                    }
+                });
+
+                /*
+                 * La bannière Booking est le fallback de la carte : elle est
+                 * visible tant qu'aucune iframe Stay22 n'a été activée, puis
+                 * disparaît dès que la carte peut être chargée.
+                 */
+                setBookingBannersVisible(!mapActivated);
+            }
+
+            // Appliquer immédiatement les choix déjà enregistrés du visiteur.
+            updateStay22Maps();
+
+            // Réévaluer les trois finalités après chaque changement dans Didomi.
+            window.didomiEventListeners = window.didomiEventListeners || [];
+            window.didomiEventListeners.push({
+                event: 'consent.changed',
+                listener: updateStay22Maps
+            });
+        }
+
+        /*
+         * Le SDK Didomi est inclus dans le <head>, alors que les cartes sont
+         * générées plus tard dans le <body>. Attendre DOMContentLoaded garantit
+         * que querySelectorAll peut les trouver. Si le DOM est déjà prêt,
+         * initialiser immédiatement.
+         */
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initStay22Consent, { once: true });
+        }
+        else {
+            initStay22Consent();
+        }
+    });
+
+    /*
+     * Publicités Google
+     * -----------------
+     * Ce traitement conserve le comportement historique des emplacements
+     * publicitaires lorsque l'utilisateur modifie ses choix dans Didomi.
+     */
+    window.didomiOnReady.push(function (Didomi) { 
+        // Recalculer les publicités après chaque modification du consentement.
+        window.didomiEventListeners = window.didomiEventListeners || [];
+        window.didomiEventListeners.push({
+            event: 'consent.changed',
+            listener: function (context) {
+                gp_maj();
+            }
+        });
+
+        /*
+         * Observer le consentement au fournisseur Google. Le filtre ignore
+         * l'état initial inconnu et attend une décision explicite.
+         */
+        Didomi.getObservableOnUserConsentStatusForVendor('google')
+        .filter(function (status) { return status !== undefined })
+        .subscribe(function (consentStatus) {
+            if (consentStatus === undefined || consentStatus === false) {
+                // Masquer les conteneurs publicitaires restés vides après refus.
+                (function() {     
+                    var div_regies = document.getElementsByClassName('wrapper_gp_div');
+                    
+                    /*
+                     * Laisser le temps au gestionnaire publicitaire de mettre à
+                     * jour le DOM avant de déterminer quels blocs sont vides.
+                     */
+                    setTimeout(function() {
+                        for (let i = 0; i < div_regies.length; i++) {                  
+                            if (div_regies[i].innerHTML.indexOf('regie_') > -1) {                           
+                              div_regies[i].style.display="none";
+                            }
+                        }
+                        
+                    },400);
+                    
+                    
+                })();
+            }
+        });
+    });
+</script>
+
+<meta charset="UTF-8" />
+<title>L&rsquo;agenda des &eacute;v&eacute;nements, spectacles, concerts et expos</title>
+<meta name="description" content="L&rsquo;agenda des &eacute;v&eacute;nements, spectacles, concerts et expos" />
+<link rel="canonical" href="https://www.jds.fr/geneve/agenda/" />
+<meta name="p:domain_verify" content="9efecdd4eddf0844d5703f41d2dc7ca7"/>
+<meta name="linkatomic-verify-code" content="2b63d7a83d03da66bd2a4e434aadd768" />
+<meta property="fb:app_id" content="638077278167784" />
+<meta property="fb:pages" content="50813882504">
+<meta property="og:title" content="L&rsquo;agenda des &eacute;v&eacute;nements, spectacles, concerts et expos" />
+<meta property="og:description" content="L&rsquo;agenda des &eacute;v&eacute;nements, spectacles, concerts et expos" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://www.jds.fr/geneve/agenda/" />
+<meta property="og:site_name" content="jds.fr" />
+<meta property="og:image" content="https://www.jds.fr/images/header_logo_120.png" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="364" />
+<meta property="og:image:height" content="364" />
+<script type="application/ld+json">{"@context":"https:\/\/schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"item":"https:\/\/www.jds.fr\/","name":"Accueil"},{"@type":"ListItem","position":2,"name":"Agenda"}]}</script>
+
+<meta name="robots" content="index,follow,max-image-preview:large" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" >
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"></noscript>
+<link rel="preload" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:ital,wght@0,400..700;1,400..700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:ital,wght@0,400..700;1,400..700&display=swap"></noscript>
+<link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"></noscript>
+<link rel="stylesheet" href="/css/custom_v2.css?v=201">
+<link rel="preload" href="/libs/jquery/magnific-popup/magnific-popup.css?v=201" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="/libs/jquery/magnific-popup/magnific-popup.css?v=201"></noscript>
+<link rel="preload" href="/libs/lightbox2/css/lightbox.min.css?v=201" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="/libs/lightbox2/css/lightbox.min.css?v=201"></noscript>
+<link rel="preload" href="/css/slick-theme.css?v=201" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="/css/slick-theme.css?v=201"></noscript>
+<link rel="preload" href="/css/slick.css?v=201" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="/css/slick.css?v=201"></noscript>
+<link rel="preload" href="/libs/choices/styles/choices.min.css?v=201" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="/libs/choices/styles/choices.min.css?v=201"></noscript>
+<link rel="apple-touch-icon" sizes="180x180" href="/images/favicons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/favicons/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/images/favicons/favicon-16x16.png">
+<link rel="manifest" href="/images/favicons/site.webmanifest">
+<link rel="mask-icon" href="/images/favicons/safari-pinned-tab.svg" color="#e50b47">
+<link rel="shortcut icon" href="/images/favicons/favicon.ico">
+<meta name="msapplication-TileColor" content="#e50b47">
+<meta name="msapplication-config" content="/images/favicons/browserconfig.xml">
+<meta name="theme-color" content="#ffffff"><link rel="manifest" href="/manifest.json"></head><body class="version_b   "><script async src="https://www.googletagmanager.com/gtag/js?id=G-6WVELE5WG9"></script>
+<script type="didomi/javascript" data-vendor="c:googleana-4TXnJigR">
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){
+        dataLayer.push(arguments);
+        if (arguments[0] === 'js') {
+            setTimeout(function() {
+            window.dispatchEvent(new Event('gtag_loaded'));
+        }, 1000);
+        }
+    }
+    gtag('js', new Date());
+
+    gtag('config', 'G-6WVELE5WG9', {
+          'cookie_expires': 33696000,
+          'transport_type': 'beacon',
+          'dimension1': '0','dimension2': '0','dimension3': '2','dimension4': '0','dimension5': '0','dimension6': '0','dimension7': '','dimension8': 'b','dimension9': '0','dimension10': '0','dimension11': '0','dimension12': '0',     
+    });
+</script><script src="/libs/jquery-3.7.1.min.js"></script><script defer src="/libs/bootstrap/js/popper.min.js"></script><script defer src="/libs/bootstrap/js/bootstrap.min.js"></script><script defer src="/libs/jquery/js/jquery.cookie.js"></script><script src="/libs/vue.global.prod.js"></script><script src="/libs/axios.min.js"></script><script src="/ads-checker.js"></script><script defer src="/scripts/functions.js?v=201"></script><script>var gp_maj_done=false;
+var param_gp=[];param_gp['id_newsletter']='0';param_gp['id_annuaire']='0';param_gp['sousrub']='2';param_gp['rub']='0';param_gp['rub_rub']='2';param_gp['page']='1';param_gp['mobile_version']='0';param_gp['detail_type']='';param_gp['detail_id']='0';param_gp['web_push_site']='';param_gp['web_push_id']='';param_gp['current_departement']='0';$(document).ready(function() {
+    if(localStorage.getItem('euconsent-v2') || document.cookie.match(/^(.*;)?\s*euconsent-v2\s*=\s*[^;]+(.*)?$/)) gp_maj();});</script><div class="gp_div_affiche" data-id="0" data-id-format="24"></div>
+<div id="global" class="p-0"><div id="header" class="bg-light header"><div class="px-2rem header-inner-wrapper container"><div class="header-logo mb-1"><a class="d-block" href="https://www.jds.fr/" data-event-label="logo"><img loading="lazy" src="/images/new/logo-jds-font.svg?v=201" alt="Logo JDS" /></a></div><div class="header-city-inline-selector d-flex me-auto font-size-22 align-items-center lh-1 fw-bold"><i class="bi bi-dot text-primary"></i><span onclick="toggleCityMenu()" class="cursor-pointer font-size-18 text-dark">Je choisis ma ville</span><span class="ms-auto ms-md-0 d-block px-3 cursor-pointer font-size-14 text-gray-600" onclick="toggleCityMenu();"><i class="bi bi-chevron-down"></i></span></div><div class="bg-light header-searchbar px-2rem d-none d-md-block flex-fill"><div onclick="toggleSearchMenu()" class="fake-searchbar d-flex align-items-center px-3 cursor-pointer"><span><i class="bi bi-search me-2"></i></span><span>Concert, spectacle, etc.</span></div></div><div class="header-publish ms-lg-auto me-lg-5 d-none d-lg-block"><a href="https://pro.jds.fr?utm_source=jds.fr&utm_medium=header&utm_campaign=link_publier_info" class="btn btn-outline-primary rounded-pill d-none d-md-inline shadow-sm" data-event-label="publish-event"><i class="bi bi-plus-circle me-1"></i> Je publie sur le JDS</a></div><div class="header-menu font-size-36 cursor-pointer ps-3 text-primary" onclick="toggleMenu()"><i class="bi bi-list"></i></div></div><div class="bg-light header-searchbar px-2rem d-md-none"><div onclick="toggleSearchMenu()" class="fake-searchbar d-flex align-items-center px-3 cursor-pointer"><span><i class="bi bi-search me-2"></i></span><span>Concert, spectacle, etc.</span></div></div></div><div id="header-navbar" class="header-navbar-v3 bg-light border-bottom border-3 border-beige"><div class="header-navbar-inner-wrapper container font-size-14 h-100"><div class="navbar-v3 h-100 d-flex"><div class="flex-fill navbar-v3-item"><a onclick="openDropdownCity(&#039;jpj&#039;,0);" class="cursor-pointer" data-event-label="Aujourd&#039;hui">Aujourd&#039;hui</a></div><div class="flex-fill navbar-v3-item d-none d-md-block"><a onclick="openDropdownCity(&#039;demain&#039;,0);" class="cursor-pointer" data-event-label="Demain">Demain</a></div><div class="flex-fill navbar-v3-item"><a onclick="openDropdownCity(&#039;weekend&#039;,0);" class="cursor-pointer" data-event-label="Ce week-end">Ce week-end</a></div><div class="flex-fill navbar-v3-item"><a href="https://www.jds.fr/agenda/" data-event-label="Agenda">Agenda</a></div><div class="flex-fill navbar-v3-item"><a href="https://www.jds.fr/annuaire/" data-event-label="Annuaire">Sorties & loisirs</a></div><div class="flex-fill navbar-v3-item"><a href="https://www.jds.fr/artistes/" data-event-label="Artistes">Artistes en tournée</a></div></div></div></div>
+<div id="menu" class="menu bg-white px-2rem py-5 hidden"><ul class="list-unstyled menu-navigation"><li><a href="https://pro.jds.fr?utm_source=jds.fr&utm_medium=menu&utm_campaign=link_publier_info" data-event-label="Espace pro"><i class="bi bi-plus-circle me-1"></i> Publier sur JDS</a></li></ul><p class="h3">Vos idées sorties</p><ul class="list-unstyled menu-navigation mt-3"><li><a href="https://www.jds.fr/agenda/marches-de-noel-300_B" data-event-label="Marché de Noël">Marché de Noël</a></li><li><span class="menu-has-children d-flex justify-content-between" role="button" tabindex="0">Activité &amp; Expérience <i class="bi bi-chevron-right"></i></span><div class="child-menu-content d-none"><ul class="list-unstyled menu-navigation"><li><a href="https://www.jds.fr/agenda/activite-experience-481_B" data-event-label="Activité &amp; Expérience">Activité &amp; Expérience : voir tout</a></li><li><a href="https://www.jds.fr/agenda/aventure-482_B" data-event-label="Aventure">Aventure</a></li><li><a href="https://www.jds.fr/agenda/visite-guidee-143_B" data-event-label="Visites">Visites</a></li><li><a href="https://www.jds.fr/agenda/nature-483_B" data-event-label="Nature">Nature</a></li><li><a href="https://www.jds.fr/agenda/aquatique-nautique-484_B" data-event-label="Aquatique &amp; nautique">Aquatique &amp; nautique</a></li><li><a href="https://www.jds.fr/agenda/pilotage-485_B" data-event-label="Pilotage">Pilotage</a></li><li><a href="https://www.jds.fr/agenda/loisirs-stages-et-ateliers-434_B" data-event-label="Ateliers">Ateliers</a></li><li><a href="https://www.jds.fr/agenda/bien-etre-486_B" data-event-label="Bien-être">Bien-être</a></li><li><a href="https://www.jds.fr/agenda/gastronomie-487_B" data-event-label="Gastronomie">Gastronomie</a></li><li><a href="https://www.jds.fr/agenda/jeux-488_B" data-event-label="Jeux">Jeux</a></li><li><a href="https://www.jds.fr/agenda/experiences-interactives-immersives-489_B" data-event-label="Interactives &amp; immersives">Interactives &amp; immersives</a></li></ul></div></li><li><span class="menu-has-children d-flex justify-content-between" role="button" tabindex="0">Manifestations <i class="bi bi-chevron-right"></i></span><div class="child-menu-content d-none"><ul class="list-unstyled menu-navigation"><li><a href="https://www.jds.fr/agenda/manifestations-fetes-festivals-137_B" data-event-label="Manifestations">Manifestations : voir tout</a></li><li><a href="https://www.jds.fr/agenda/animation-commerciale-429_B" data-event-label="Animations commerciales">Animations commerciales</a></li><li><a href="https://www.jds.fr/agenda/fetes-populaires-et-traditionnelles-139_B" data-event-label="Fêtes">Fêtes</a></li><li><a href="https://www.jds.fr/agenda/marche-gourmande-441_B" data-event-label="Marche gourmande">Marche gourmande</a></li><li><a href="https://www.jds.fr/agenda/festival-269_B" data-event-label="Festival">Festival</a></li><li><a href="https://www.jds.fr/agenda/fete-foraine-461_B" data-event-label="Fête foraine">Fête foraine</a></li><li><a href="https://www.jds.fr/agenda/conferences-472_B" data-event-label="Conférences">Conférences</a></li><li><a href="https://www.jds.fr/agenda/loto-433_B" data-event-label="Lotos">Lotos</a></li><li><a href="https://www.jds.fr/agenda/evenement-en-ligne-virtuel-478_B" data-event-label="En ligne">En ligne</a></li><li><a href="https://www.jds.fr/agenda/carnaval-313_B" data-event-label="Carnaval">Carnaval</a></li><li><a href="https://www.jds.fr/agenda/nuit-des-musees-237_B" data-event-label="Nuit des Musées">Nuit des Musées</a></li><li><a href="https://www.jds.fr/agenda/fete-nationale-490_B" data-event-label="Fête nationale">Fête nationale</a></li><li><a href="https://www.jds.fr/agenda/feu-d-artifice-258_B" data-event-label="Feu d&#039;artifice">Feu d&#039;artifice</a></li><li><a href="https://www.jds.fr/agenda/journees-du-patrimoine-266_B" data-event-label="Journées du Patrimoine">Journées du Patrimoine</a></li><li><a href="https://www.jds.fr/agenda/halloween-462_B" data-event-label="Halloween">Halloween</a></li><li><a href="https://www.jds.fr/agenda/marches-de-noel-300_B" data-event-label="Marché de Noël">Marché de Noël</a></li></ul></div></li><li><span class="menu-has-children d-flex justify-content-between" role="button" tabindex="0">Foires &amp; salons <i class="bi bi-chevron-right"></i></span><div class="child-menu-content d-none"><ul class="list-unstyled menu-navigation"><li><a href="https://www.jds.fr/agenda/foire-salon-puces-bourses-468_B" data-event-label="Foires &amp; salons">Foires &amp; salons : voir tout</a></li><li><a href="https://www.jds.fr/agenda/foires-et-salons-140_B" data-event-label="Foires">Foires</a></li><li><a href="https://www.jds.fr/agenda/marches-aux-puces-393_B" data-event-label="Brocantes">Brocantes</a></li><li><a href="https://www.jds.fr/agenda/braderie-3_B" data-event-label="Marchés">Marchés</a></li><li><a href="https://www.jds.fr/agenda/bourse-aux-vetements-puericulture-391_B" data-event-label="Bourse vêtements">Bourse vêtements</a></li><li><a href="https://www.jds.fr/agenda/bourses-diverses-394_B" data-event-label="Bourses">Bourses</a></li></ul></div></li><li><span class="menu-has-children d-flex justify-content-between" role="button" tabindex="0">Spectacles <i class="bi bi-chevron-right"></i></span><div class="child-menu-content d-none"><ul class="list-unstyled menu-navigation"><li><a href="https://www.jds.fr/agenda/sorties-culturelles-spectacles-expositions-cinema-470_B" data-event-label="Spectacles">Spectacles : voir tout</a></li><li><a href="https://www.jds.fr/agenda/cine-concert-200_B" data-event-label="Cinéma">Cinéma</a></li><li><a href="https://www.jds.fr/agenda/cirque-36_B" data-event-label="Cirque">Cirque</a></li><li><a href="https://www.jds.fr/agenda/danse-35_B" data-event-label="Danse">Danse</a></li><li><a href="https://www.jds.fr/agenda/diner-spectacle-32_B" data-event-label="Dîner spectacle">Dîner spectacle</a></li><li><a href="https://www.jds.fr/agenda/humour-comedie-22_B" data-event-label="Humour">Humour</a></li><li><a href="https://www.jds.fr/agenda/opera-169_B" data-event-label="Opéra">Opéra</a></li><li><a href="https://www.jds.fr/agenda/spectacle-comedie-musical-33_B" data-event-label="Spectacle musical">Spectacle musical</a></li><li><a href="https://www.jds.fr/agenda/theatre-23_B" data-event-label="Théâtre">Théâtre</a></li></ul></div></li><li><span class="menu-has-children d-flex justify-content-between" role="button" tabindex="0">Concerts <i class="bi bi-chevron-right"></i></span><div class="child-menu-content d-none"><ul class="list-unstyled menu-navigation"><li><a href="https://www.jds.fr/agenda/musique-et-concerts-96_B" data-event-label="Concerts">Concerts : voir tout</a></li><li><a href="https://www.jds.fr/agenda/chanson-francaise-136_B" data-event-label="Chanson française">Chanson française</a></li><li><a href="https://www.jds.fr/agenda/electro-335_B" data-event-label="Electro">Electro</a></li><li><a href="https://www.jds.fr/agenda/hip-hop-rap-190_B" data-event-label="Rap">Rap</a></li><li><a href="https://www.jds.fr/agenda/jazz-184_B" data-event-label="Jazz">Jazz</a></li><li><a href="https://www.jds.fr/agenda/musique-classique-89_B" data-event-label="Musique classique">Musique classique</a></li><li><a href="https://www.jds.fr/agenda/reggae-108_B" data-event-label="Reggae">Reggae</a></li><li><a href="https://www.jds.fr/agenda/rock-111_B" data-event-label="Rock / metal">Rock / metal</a></li><li><a href="https://www.jds.fr/agenda/pop-folk-479_B" data-event-label="Pop / folk">Pop / folk</a></li><li><a href="https://www.jds.fr/agenda/fete-de-la-musique-254_B" data-event-label="Fête de la musique">Fête de la musique</a></li><li><a href="https://www.jds.fr/agenda/concert-de-l-avent-et-de-noel-270_B" data-event-label="Concerts de Noël">Concerts de Noël</a></li></ul></div></li><li><span class="menu-has-children d-flex justify-content-between" role="button" tabindex="0">Sports <i class="bi bi-chevron-right"></i></span><div class="child-menu-content d-none"><ul class="list-unstyled menu-navigation"><li><a href="https://www.jds.fr/agenda/sports-145_B" data-event-label="Sports">Sports : voir tout</a></li><li><a href="https://www.jds.fr/agenda/marche-populaire-randonnee-382_B" data-event-label="Balades">Balades</a></li><li><a href="https://www.jds.fr/agenda/course-a-pied-167_B" data-event-label="Courses">Courses</a></li><li><a href="https://www.jds.fr/agenda/cyclosportives-480_B" data-event-label="Cyclosportives">Cyclosportives</a></li><li><a href="https://www.jds.fr/agenda/matchs-sportifs-466_B" data-event-label="Matchs">Matchs</a></li><li><a href="https://www.jds.fr/agenda/sorties-neige-316_B" data-event-label="Montagne">Montagne</a></li></ul></div></li><li><span class="menu-has-children d-flex justify-content-between" role="button" tabindex="0">Soirées <i class="bi bi-chevron-right"></i></span><div class="child-menu-content d-none"><ul class="list-unstyled menu-navigation"><li><a href="https://www.jds.fr/agenda/soirees-469_B" data-event-label="Soirées">Soirées : voir tout</a></li><li><a href="https://www.jds.fr/agenda/soirees-du-nouvel-an-et-saint-sylvestre-318_B" data-event-label="Nouvel An">Nouvel An</a></li></ul></div></li><li><a href="https://www.jds.fr/agenda/enfants-94_B" data-event-label="Sorties famille">Sorties famille</a></li><li><a href="https://www.jds.fr/agenda/expositions-471_B" data-event-label="Expos">Expos</a></li><li><a href="https://www.jds.fr/annuaire/" class="" data-event-label="Annuaire">Sorties & loisirs</a></li></ul><p class="h3">Nos autres rubriques</p><ul class="list-unstyled menu-navigation mt-3"><li><a href="https://www.jds.fr/newsletter-archives/toutes-les-newsletter-jds-fr" class="" data-event-label="Newsletters">Newsletter des sorties</a></li><li><a href="https://www.jds.fr/artistes/" class="" data-event-label="Artistes en tourné">Artistes en tournée</a></li><li><a href="https://www.jds.fr/actu/" class="" data-event-label="Actualités">Actualités</a></li><li><a href="https://www.jds.fr/magazine/" class="" data-event-label="Magazine">Magazine</a></li></ul><div class="encart-newsletter p-4 bg-primary text-white my-5 rounded"><p class="mt-0 mb-3 h3">Newsletter JDS</p><p class="lh-sm font-size-13">J-4 avant votre dose hebdomadaire. Bons plans, sorties, événements : la sélection de la rédaction JDS, chaque jeudi.</p><form id="form_newsletter_6b15ca9cc6b2c" class="newsletter-form mt-3" autocomplete="off">      
+        <input type="hidden" name="method" value="subscribe" />
+        <input type="hidden" name="newsletter_key" value="6b15ca9ccd992" />
+        <div class="newsletter_texte alert alert-info" style="display: none;" role="alert"></div>
+
+        <div class="mb-3 newsletter_form_wrapper text-dark"><div class="form-floating"><select id="form_newsletter_6b15ca9cc6b2c_dpt_list" class="multiselect" name="dpt[]" multiple><option value="01" >01 - Ain</option><option value="02" >02 - Aisne</option><option value="03" >03 - Allier</option><option value="04" >04 - Alpes de Hautes-Provence</option><option value="05" >05 - Hautes-Alpes</option><option value="06" >06 - Alpes-Maritimes</option><option value="07" >07 - Ardèche</option><option value="08" >08 - Ardennes</option><option value="09" >09 - Ariège</option><option value="10" >10 - Aube</option><option value="11" >11 - Aude</option><option value="12" >12 - Aveyron</option><option value="13" >13 - Bouches du Rhône</option><option value="14" >14 - Calvados</option><option value="15" >15 - Cantal</option><option value="16" >16 - Charente</option><option value="17" >17 - Charente-Maritime</option><option value="18" >18 - Cher</option><option value="19" >19 - Corrèze</option><option value="21" >21 - Côte d'Or</option><option value="22" >22 - Côtes d'Armor</option><option value="23" >23 - Creuse</option><option value="24" >24 - Dordogne</option><option value="25" >25 - Doubs</option><option value="26" >26 - Drôme</option><option value="27" >27 - Eure</option><option value="28" >28 - Eure-et-Loir</option><option value="29" >29 - Finistère</option><option value="2A" >2A - Corse-du-Sud</option><option value="2B" >2B - Haute-Corse</option><option value="30" >30 - Gard</option><option value="31" >31 - Haute-Garonne</option><option value="32" >32 - Gers</option><option value="33" >33 - Gironde</option><option value="34" >34 - Hérault</option><option value="35" >35 - Ille-et-Vilaine</option><option value="36" >36 - Indre</option><option value="37" >37 - Indre-et-Loire</option><option value="38" >38 - Isère</option><option value="39" >39 - Jura</option><option value="40" >40 - Landes</option><option value="41" >41 - Loir-et-Cher</option><option value="42" >42 - Loire</option><option value="43" >43 - Haute-Loire</option><option value="44" >44 - Loire-Atlantique</option><option value="45" >45 - Loiret</option><option value="46" >46 - Lot</option><option value="47" >47 - Lot-et-Garonne</option><option value="48" >48 - Lozère</option><option value="49" >49 - Maine-et-Loire</option><option value="50" >50 - Manche</option><option value="51" >51 - Marne</option><option value="52" >52 - Haute-Marne</option><option value="53" >53 - Mayenne</option><option value="54" >54 - Meurthe-et-Moselle</option><option value="55" >55 - Meuse</option><option value="56" >56 - Morbihan</option><option value="57" >57 - Moselle</option><option value="58" >58 - Nièvre</option><option value="59" >59 - Nord</option><option value="60" >60 - Oise</option><option value="61" >61 - Orne</option><option value="62" >62 - Pas-de-Calais</option><option value="63" >63 - Puy-de-Dôme</option><option value="64" >64 - Pyrénées-Atlantiques</option><option value="65" >65 - Hautes-Pyrénées</option><option value="66" >66 - Pyrénées-Orientales</option><option value="67" >67 - Bas-Rhin</option><option value="68" >68 - Haut-Rhin</option><option value="69" >69 - Rhône</option><option value="70" >70 - Haute-Saône</option><option value="71" >71 - Saône-et-Loire</option><option value="72" >72 - Sarthe</option><option value="73" >73 - Savoie</option><option value="74" >74 - Haute-Savoie</option><option value="75" >75 - Paris</option><option value="76" >76 - Seine-Maritime</option><option value="77" >77 - Seine-et-Marne</option><option value="78" >78 - Yvelines</option><option value="79" >79 - Deux-Sèvres</option><option value="80" >80 - Somme</option><option value="81" >81 - Tarn</option><option value="82" >82 - Tarn-et-Garonne</option><option value="83" >83 - Var</option><option value="84" >84 - Vaucluse</option><option value="85" >85 - Vendée</option><option value="86" >86 - Vienne</option><option value="87" >87 - Haute-Vienne</option><option value="88" >88 - Vosges</option><option value="89" >89 - Yonne</option><option value="90" >90 - Territoire de Belfort</option><option value="91" >91 - Essonne</option><option value="92" >92 - Hauts-de-Seine</option><option value="93" >93 - Seine-Saint-Denis</option><option value="94" >94 - Val-de-Marne</option><option value="95" >95 - Val-d'Oise</option><option value="971" >971 - Guadeloupe</option><option value="972" >972 - Martinique</option><option value="973" >973 - Guyane</option><option value="974" >974 - La Réunion</option><option value="976" >976 - Mayotte</option></select><label class="text-primary floating-label-with-multiselect" for="form_newsletter_6b15ca9cc6b2c_dpt_list">Choisir mes départements</label></div></div><div class=""><div class="mb-3 newsletter_form_wrapper"> 
+                    <div class="form-floating">
+                        <input type="email" class="form-control rounded-3" id="form_newsletter_6b15ca9cc6b2c_email" name="email" placeholder="Mon email" value="">
+                        <label class="text-primary" for="form_newsletter_6b15ca9cc6b2c_email">Mon email</label>
+                    </div>
+                </div><div class="newsletter_form_wrapper">               
+                    <button class="btn mt-md-0 btn-light rounded-3 w-100" type="submit">Je&nbsp;m'abonne</button>                    
+                </div>
+            
+            </div>
+
+    </form>
+    
+    <script> 
+$(document).ready(function() {const dptList = $("#form_newsletter_6b15ca9cc6b2c_dpt_list")[0];
+    if (dptList) {
+        const choices = new Choices(dptList, {
+        searchEnabled: false,
+        searchChoices: false,
+        removeItemButton: true,
+        customValue: "S\u00e9lectionner",
+        callbackOnInit: function () {
+            $('#form_newsletter_6b15ca9cc6b2c input[name="search_terms"]').css("width","100%");
+            if ($("#form_newsletter_6b15ca9cc6b2c_dpt_list").val().length > 0) {
+                $('#form_newsletter_6b15ca9cc6b2c input[name="search_terms"]').val("").css("width","1ch");
+            }
+        }
+        });
+        
+        dptList.addEventListener(
+          "addItem",
+          function(event) {            
+            $('#form_newsletter_6b15ca9cc6b2c input[name="search_terms"]').val("").css("width","1ch");
+          },
+          false,
+        );
+        
+        dptList.addEventListener(
+          "removeItem",
+          function(event) {   
+            if ($("#form_newsletter_6b15ca9cc6b2c_dpt_list").val().length == 0) {
+                $('#form_newsletter_6b15ca9cc6b2c input[name="search_terms"]').css("width","100%").val("Choisir mes d\u00e9partements");
+            }            
+          },
+          false,
+        );
+    }
+$(document).on('submit','form#form_newsletter_6b15ca9cc6b2c',function(e) {
+        e.preventDefault();
+        $('body').css( 'cursor', 'progress' );
+        var datas = $("form#form_newsletter_6b15ca9cc6b2c").serialize();
+        $('form#form_newsletter_6b15ca9cc6b2c .submit_2').attr('disabled','');
+        $('#form_newsletter_6b15ca9cc6b2c .newsletter_texte').slideUp().html('').slideDown();
+        console.log(datas);
+        
+        $.ajax({
+            url : '/ajax/newsletter2.php',data:datas,dataType:"text",type:'POST',
+            success: function(data) {
+                var obj = jQuery.parseJSON(data);
+                if(typeof obj.erreur != 'undefined') {
+                    $('#form_newsletter_6b15ca9cc6b2c .newsletter_texte').html('<p class="m-0">'+obj.erreur+'</p>');
+                    $('form#form_newsletter_6b15ca9cc6b2c .submit_2').removeAttr('disabled');
+                        
+                    if(typeof gtag=='function') gtag('event', 'Send', {
+                             'event_category' : 'Form Newsletter burger_menu',
+                             'event_label' : 'Mail'
+                       });
+                }
+                else if(typeof obj.succes != 'undefined') {
+                    $('#form_newsletter_6b15ca9cc6b2c .newsletter_texte').html('<p class="m-0">'+obj.succes+'</p>');
+                    $('form#form_newsletter_6b15ca9cc6b2c .newsletter_form_wrapper').remove();
+                } 
+                $('body').css( 'cursor', 'default' );
+            }
+        });
+    }); 
+    
+    if(typeof gtag=='function') gtag('event', 'Display', {
+        'event_category' : 'Form Newsletter burger_menu',
+        'event_label' : 'Init'
+    });
+
+}); 
+</script></div><p class="h3 border-bottom pb-2">Vous êtes organisateurs</p>
+<p class="font-size-14 mt-2">Publiez votre événement gratuitement sur le site jds.fr. Bénéficiez d'une visibilité auprès de nos 3&nbsp;000&nbsp;000 visiteurs mensuels !</p>                
+<p><a href="https://pro.jds.fr?utm_source=jds.fr&utm_medium=burger_menu&utm_campaign=link_publier_info" class="btn btn-sm btn-secondary" data-event-label="Espace pro bas">Je publie mon événement</a></p>
+
+<p class="h3 border-bottom pb-2">Vous êtes annonceurs</p>
+<p class="font-size-14 mt-2">Discutons ensemble de votre communication</p>          
+<p><a href="https://www.jds.fr/blog/" class="btn btn-sm btn-secondary" data-event-label="Annonceurs">Je découvre les solutions</a></p></div></div><div id="header-city-dropdown" class="header-city-dropdown py-2 px-2rem font-size-16 hidden border-top"><div class="container px-0 py-3 px-md-3 py-md-5">
+        <input type="hidden" name="ville-selector-mode" value="default" />
+        
+        <div class="d-flex justify-content-between align-items-center mb-3">
+        
+            <div class="input-group"><span class="input-group-text" id="search-bar-input"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control form-control" id="ville-selector-city-dropdown" placeholder="Ville / département">
+            </div>
+            
+            <div class="cursor-pointer text-end text-primary font-size-22 ms-3" onclick="toggleCityMenu()"><u><i class="bi bi-x-circle me-1"></i></u></div>
+        </div>
+        <div id="ville-selector-city-dropdown-container-modal"></div><p class="h3">Notre sélection de villes</p><div class="py-2 border-bottom"><a href="https://www.jds.fr/bordeaux/" class="d-block">Bordeaux</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/colmar/" class="d-block">Colmar</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/lille/" class="d-block">Lille</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/lyon/" class="d-block">Lyon</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/marseille/" class="d-block">Marseille</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/mulhouse/" class="d-block">Mulhouse</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/montpellier/" class="d-block">Montpellier</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/nantes/" class="d-block">Nantes</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/nice/" class="d-block">Nice</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/paris/" class="d-block">Paris</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/strasbourg/" class="d-block">Strasbourg</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/toulouse/" class="d-block">Toulouse</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/tours/" class="d-block">Tours</a></div><div class="py-2 border-bottom"><a href="https://www.jds.fr/" class="d-block">Toutes les villes</a></div></div></div><script defer>
+$(document).ready(function() {
+    $('#ville-selector-city-dropdown').keyup(function() {
+        if($(this).val().length==0) { $("#ville-selector-city-dropdown-container-modal").html(""); return; }
+        if($(this).val().length<2) { return; }
+
+        $.post("/ajax/recherche_ville_fonction.php", { term: $(this).val(), mode:$('#ville-selector-city-dropdown input[name="ville-selector-mode"]').val() })
+        .done(function(data) {
+
+            $("#ville-selector-city-dropdown-container-modal").html('<p class="mt-4">Cliquez sur votre choix :</p><ul class="list-unstyled font-size-16 mb-0"></ul>');
+            obj=JSON.parse(data);
+            obj.forEach(function(item){
+            $("#ville-selector-city-dropdown-container-modal").find("ul").append('<li class="py-2 border-bottom"><a href="'+item.url+'" class="d-block">'+item.label+'</a></li>');
+        });
+        });
+    }); 
+});
+</script>
+
+<div id="sousMenu" class="sousMenu bg-white px-2rem py-5 hidden">
+    <ul class="list-unstyled menu-navigation mb-0">
+        <li><span class="back-btn cursor-pointer" onclick="closeSousmenu();"><i class="bi bi-chevron-left"></i> Retour</span></li>
+    </ul>
+    <div id="sousMenu-innerContent"></div>
+</div><div id="global-container"><div id="global-container-inner-wrapper" class="container"><div class="text-center mb-5 mx-auto leaderboard"><div class="wrapper_gp_div nobg"><div class="regie_2">
+<!-- Leaderboard 1000 x 300 -->
+<ins class="adsbygoogle"
+     style="display:inline-block;width:1000px;height:300px"
+     data-ad-client="ca-pub-4984827051088801"
+     data-ad-slot="4079211116"></ins>
+<script type="didomi/javascript" data-purposes="select_basic_ads">
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script><div class="gp_div_affiche" data-id="3348" data-id-format="2"></div>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display', {'event_category' : 'pub','event_label' : '3348', 'non_interaction': true }); } });</script>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display_format', {'event_category' : 'pub','event_label' : '2', 'non_interaction': true }); } });</script>
+</div>
+</div></div><div id="content_container" class="d-md-flex justify-content-between"><div id="content_left"><div id="chemin" class="ariane mb-3"><a href="https://www.jds.fr/">Accueil</a></div><h1>Agenda</h1><div id="brand-content-6b15ca9ccc655" class="brand-content-wrapper brand-content-version-5 py-2 px-4 rounded bg-light lh-sm full-width-sm mt-2 mb-3" data-view-id-type="0" data-view-id="0" data-view-bc="1"><div class="py-4" style="overflow-x:hidden"><h2 class="m-0 mb-2 text-primary h1">À ne pas manquer</h2><div class="row no-gutters"><div data-slide-no="0" class="brand-content-item col-12 col-lg-4 mt-3 mb-lg-4 desktop-item" data-view-id-type="25" data-view-id="5141" data-view-bc="1">
+                        <div class="brand-content-item-inner"><a class="brand-content-item-inner-wrapper h-100" href="https://www.jds.fr/artistes/mika-5141_N">   
+                                <div class="brand-content-thumbnail mb-3"><img class="border" loading="lazy" src="https://www.jds.fr/medias/image/6b12813fca509-1187850-400-400.webp" alt="Mika de retour en tournée : la billetterie" width="400" height="400" /></div><div class="brand-content-text-wrapper"><div class="brand-content-titre font-size-24 fw-medium mb-3 lh-1 font-family-headings">
+                                    Mika de retour en tournée&nbsp;: la billetterie
+                                </div><div class="brand-content-genre mt-2 rubriques font-size-14 text-primary"><span class="badge-tag badge-tag-small badge-active">Pop / folk</span></div></div>               
+                        </a> <!-- fin item inner wrapper --></div> <!-- fin item-inner --></div> <!-- fin item --><div data-slide-no="1" class="brand-content-item col-12 col-lg-4 mt-3 mb-lg-4 desktop-item" data-view-id-type="1" data-view-id="1875300" data-view-bc="1">
+                        <div class="brand-content-item-inner"><a class="brand-content-item-inner-wrapper h-100" href="https://www.jds.fr/paris/actu/ninho-annonce-quatre-concerts-au-stade-de-france-en-2028-le-rappeur-voit-encore-plus-grand-1875300_A">   
+                                <div class="brand-content-thumbnail mb-3"><img class="border" loading="lazy" src="https://www.jds.fr/medias/image/ninho-annonce-quatre-concerts-au-stade-de-france-e-1185060-400-400.webp" alt="Ninho : 4 Stade de France en 2028 - La billetterie" width="400" height="400" /></div><div class="brand-content-text-wrapper"><div class="brand-content-titre font-size-24 fw-medium mb-3 lh-1 font-family-headings">
+                                    Ninho&nbsp;: 4 Stade de France en 2028 - La billetterie
+                                </div><div class="brand-content-lieu font-size-13 my-1"><i class="bi bi-geo-alt me-1"></i>Stade de France - Saint-Denis</div><div class="brand-content-genre mt-2 rubriques font-size-14 text-primary"><span class="badge-tag badge-tag-small badge-active">Actualités</span></div></div>               
+                        </a> <!-- fin item inner wrapper --></div> <!-- fin item-inner --></div> <!-- fin item --><div data-slide-no="2" class="brand-content-item col-12 col-lg-4 mt-3 mb-lg-4 desktop-item" data-view-id-type="1" data-view-id="1877373" data-view-bc="1">
+                        <div class="brand-content-item-inner"><a class="brand-content-item-inner-wrapper h-100" href="https://www.jds.fr/actu/noel-2026-15-concerts-et-festivals-a-offrir-pour-faire-plaisir-a-coup-sur-1877373_A">   
+                                <div class="brand-content-thumbnail mb-3"><img class="border" loading="lazy" src="https://www.jds.fr/medias/image/-1186649-400-400.webp" alt="Noël 2026 : 15 concerts et festivals à offrir" width="400" height="400" /></div><div class="brand-content-text-wrapper"><div class="brand-content-titre font-size-24 fw-medium mb-3 lh-1 font-family-headings">
+                                    Noël 2026&nbsp;: 15 concerts et festivals à offrir
+                                </div><div class="brand-content-dates font-size-13 my-1"><i class="bi bi-calendar me-1"></i>Décembre 2026</div><div class="brand-content-genre mt-2 rubriques font-size-14 text-primary"><span class="badge-tag badge-tag-small badge-active">Actualités</span></div></div>               
+                        </a> <!-- fin item inner wrapper --></div> <!-- fin item-inner --></div> <!-- fin item --><div data-slide-no="3" class="brand-content-item col-12 col-lg-4 mt-3 mb-lg-4 desktop-item" data-view-id-type="1" data-view-id="1273332" data-view-bc="0">
+                        <div class="brand-content-item-inner"><a class="brand-content-item-inner-wrapper h-100" href="https://www.jds.fr/paris/spectacles/cinema/disney-en-concert-suivez-vos-reves-1273332_A">   
+                                <div class="brand-content-thumbnail mb-3"><img class="border" loading="lazy" src="https://images2.productserve.com/?w=400&h=400&bg=white&trim=5&t=letterbox&url=ssl%3Awww.fnacspectacles.com%2Fobj%2Fmam%2Ffrance%2F3e%2Fc8%2Fdisney-en-concert-tickets_635371_4769016_222x222.jpg&feedId=23455&k=b498c569594fe802dcad54b52e96ab854d8b3d2d" alt="Disney en Concert - Suivez Vos Rêves" width="400" height="400" /></div><div class="brand-content-text-wrapper"><div class="brand-content-titre font-size-24 fw-medium mb-3 lh-1 font-family-headings">
+                                    Disney en Concert - Suivez Vos Rêves
+                                </div><div class="brand-content-dates font-size-13 my-1"><i class="bi bi-calendar me-1"></i> 06/12/2026 → 05/12/2027</div><div class="brand-content-lieu font-size-13 my-1"><i class="bi bi-geo-alt me-1"></i>Arena Grand Paris - Tremblay-en-France</div><div class="brand-content-genre mt-2 rubriques font-size-14 text-primary"><span class="badge-tag badge-tag-small badge-active">Cinéma</span></div></div>               
+                        </a> <!-- fin item inner wrapper --></div> <!-- fin item-inner --></div> <!-- fin item --><div data-slide-no="4" class="brand-content-item col-12 col-lg-4 mt-3 mb-lg-4 desktop-item" data-view-id-type="1" data-view-id="1419482" data-view-bc="0">
+                        <div class="brand-content-item-inner"><a class="brand-content-item-inner-wrapper h-100" href="https://www.jds.fr/reims/concerts/chanson-francaise/feu-chatterton-tournee-1419482_A">   
+                                <div class="brand-content-thumbnail mb-3"><img class="border" loading="lazy" src="https://images2.productserve.com/?w=400&h=400&bg=white&trim=5&t=letterbox&url=ssl%3Awww.fnacspectacles.com%2Fobj%2Fmam%2Ffrance%2Fe2%2F09%2Ffeu--chatterton-tickets_610500_4629418_222x222.jpg&feedId=23455&k=c5e3b383a395eb8771b7f04e4d0a1f026ddb15d1" alt="Feu! Chatterton - Tournée" width="400" height="400" /></div><div class="brand-content-text-wrapper"><div class="brand-content-titre font-size-24 fw-medium mb-3 lh-1 font-family-headings">
+                                    Feu! Chatterton - Tournée
+                                </div><div class="brand-content-dates font-size-13 my-1"><i class="bi bi-calendar me-1"></i>Le 06/12/2026</div><div class="brand-content-lieu font-size-13 my-1"><i class="bi bi-geo-alt me-1"></i>Reims Arena</div><div class="brand-content-genre mt-2 rubriques font-size-14 text-primary"><span class="badge-tag badge-tag-small badge-active">Chanson française</span></div></div>               
+                        </a> <!-- fin item inner wrapper --></div> <!-- fin item-inner --></div> <!-- fin item --><div data-slide-no="5" class="brand-content-item col-12 col-lg-4 mt-3 mb-lg-4 desktop-item" data-view-id-type="1" data-view-id="691168" data-view-bc="0">
+                        <div class="brand-content-item-inner"><a class="brand-content-item-inner-wrapper h-100" href="https://www.jds.fr/thionville/manifestations/defile-de-saint-nicolas-a-thionville-691168_A">   
+                                <div class="brand-content-thumbnail mb-3"><img class="border" loading="lazy" src="https://www.jds.fr/medias/image/defile-de-saint-nicolas-thionville-57-454630-400-400.webp" alt="Défilé de Saint-Nicolas à Thionville" width="400" height="400" /></div><div class="brand-content-text-wrapper"><div class="brand-content-titre font-size-24 fw-medium mb-3 lh-1 font-family-headings">
+                                    Défilé de Saint-Nicolas à Thionville
+                                </div><div class="brand-content-dates font-size-13 my-1"><i class="bi bi-calendar me-1"></i>Le 06/12/2026</div><div class="brand-content-lieu font-size-13 my-1"><i class="bi bi-geo-alt me-1"></i>Thionville</div><div class="brand-content-genre mt-2 rubriques font-size-14 text-primary"><span class="badge-tag badge-tag-small badge-active">Manifestations</span></div></div>               
+                        </a> <!-- fin item inner wrapper --></div> <!-- fin item-inner --></div> <!-- fin item --></div> <!-- fin row -->
+        </div></div> <!-- fin brand content --><div class="wrapper_gp_div nobg sep mt-3"><div class="regie_63">
+<ins id="pub_1634" class="adsbygoogle"
+     style="display:block; text-align:center;"
+     data-ad-layout="in-article"
+     data-ad-format="fluid"
+     data-ad-client="ca-pub-4984827051088801"
+     data-ad-slot="2391856754"></ins>
+<script type="didomi/javascript" data-purposes="select_basic_ads">
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script>
+<div class="gp_div_affiche" data-id="1624" data-id-format="63"></div>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display', {'event_category' : 'pub','event_label' : '1624', 'non_interaction': true }); } });</script>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display_format', {'event_category' : 'pub','event_label' : '63', 'non_interaction': true }); } });</script>
+</div>
+</div><div class="bottom_nav my-5" id="bottom_nav"><p class="<nav class="d-flex flex-wrap justify-content-start mt-1 mb-2"></nav></div><div class="wrapper_gp_div mt-3 mb-3 nobg sep"><div class="regie_64">
+<ins id="pub_1625" class="adsbygoogle"
+     style="display:block; text-align:center;"
+     data-ad-layout="in-article"
+     data-ad-format="fluid"
+     data-ad-client="ca-pub-4984827051088801"
+     data-ad-slot="2402684790"></ins>
+<script type="didomi/javascript" data-purposes="select_basic_ads">
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script><div class="gp_div_affiche" data-id="1625" data-id-format="64"></div>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display', {'event_category' : 'pub','event_label' : '1625', 'non_interaction': true }); } });</script>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display_format', {'event_category' : 'pub','event_label' : '64', 'non_interaction': true }); } });</script>
+</div>
+</div></div><div id="content_right" class=""><hr class="d-md-none my-5"><div class="wrapper_gp_div mb-4"><div class="regie_18">
+<!-- 300 X 600 - HAUT -->
+<ins id="pub_1635" class="adsbygoogle"
+     style="display:inline-block;width:300px;height:600px"
+     data-ad-client="ca-pub-4984827051088801"
+     data-ad-slot="7598382131"></ins>
+<script type="didomi/javascript" data-purposes="select_basic_ads">
+(adsbygoogle = window.adsbygoogle || []).push({});
+</script><div class="gp_div_affiche" data-id="1635" data-id-format="18"></div>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display', {'event_category' : 'pub','event_label' : '1635', 'non_interaction': true }); } });</script>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display_format', {'event_category' : 'pub','event_label' : '18', 'non_interaction': true }); } });</script>
+</div>
+</div><div class="encart-newsletter p-4 bg-primary text-white my-5 rounded"><p class="mt-0 mb-3 h3">Newsletter JDS</p><p class="lh-sm font-size-13">J-4 avant votre dose hebdomadaire. Bons plans, sorties, événements : la sélection de la rédaction JDS, chaque jeudi.</p><form id="form_newsletter_6b15ca9cc6cbe" class="newsletter-form mt-3" autocomplete="off">      
+        <input type="hidden" name="method" value="subscribe" />
+        <input type="hidden" name="newsletter_key" value="6b15ca9ccd992" />
+        <div class="newsletter_texte alert alert-info" style="display: none;" role="alert"></div>
+
+        <div class="mb-3 newsletter_form_wrapper text-dark"><div class="form-floating"><select id="form_newsletter_6b15ca9cc6cbe_dpt_list" class="multiselect" name="dpt[]" multiple><option value="01" >01 - Ain</option><option value="02" >02 - Aisne</option><option value="03" >03 - Allier</option><option value="04" >04 - Alpes de Hautes-Provence</option><option value="05" >05 - Hautes-Alpes</option><option value="06" >06 - Alpes-Maritimes</option><option value="07" >07 - Ardèche</option><option value="08" >08 - Ardennes</option><option value="09" >09 - Ariège</option><option value="10" >10 - Aube</option><option value="11" >11 - Aude</option><option value="12" >12 - Aveyron</option><option value="13" >13 - Bouches du Rhône</option><option value="14" >14 - Calvados</option><option value="15" >15 - Cantal</option><option value="16" >16 - Charente</option><option value="17" >17 - Charente-Maritime</option><option value="18" >18 - Cher</option><option value="19" >19 - Corrèze</option><option value="21" >21 - Côte d'Or</option><option value="22" >22 - Côtes d'Armor</option><option value="23" >23 - Creuse</option><option value="24" >24 - Dordogne</option><option value="25" >25 - Doubs</option><option value="26" >26 - Drôme</option><option value="27" >27 - Eure</option><option value="28" >28 - Eure-et-Loir</option><option value="29" >29 - Finistère</option><option value="2A" >2A - Corse-du-Sud</option><option value="2B" >2B - Haute-Corse</option><option value="30" >30 - Gard</option><option value="31" >31 - Haute-Garonne</option><option value="32" >32 - Gers</option><option value="33" >33 - Gironde</option><option value="34" >34 - Hérault</option><option value="35" >35 - Ille-et-Vilaine</option><option value="36" >36 - Indre</option><option value="37" >37 - Indre-et-Loire</option><option value="38" >38 - Isère</option><option value="39" >39 - Jura</option><option value="40" >40 - Landes</option><option value="41" >41 - Loir-et-Cher</option><option value="42" >42 - Loire</option><option value="43" >43 - Haute-Loire</option><option value="44" >44 - Loire-Atlantique</option><option value="45" >45 - Loiret</option><option value="46" >46 - Lot</option><option value="47" >47 - Lot-et-Garonne</option><option value="48" >48 - Lozère</option><option value="49" >49 - Maine-et-Loire</option><option value="50" >50 - Manche</option><option value="51" >51 - Marne</option><option value="52" >52 - Haute-Marne</option><option value="53" >53 - Mayenne</option><option value="54" >54 - Meurthe-et-Moselle</option><option value="55" >55 - Meuse</option><option value="56" >56 - Morbihan</option><option value="57" >57 - Moselle</option><option value="58" >58 - Nièvre</option><option value="59" >59 - Nord</option><option value="60" >60 - Oise</option><option value="61" >61 - Orne</option><option value="62" >62 - Pas-de-Calais</option><option value="63" >63 - Puy-de-Dôme</option><option value="64" >64 - Pyrénées-Atlantiques</option><option value="65" >65 - Hautes-Pyrénées</option><option value="66" >66 - Pyrénées-Orientales</option><option value="67" >67 - Bas-Rhin</option><option value="68" >68 - Haut-Rhin</option><option value="69" >69 - Rhône</option><option value="70" >70 - Haute-Saône</option><option value="71" >71 - Saône-et-Loire</option><option value="72" >72 - Sarthe</option><option value="73" >73 - Savoie</option><option value="74" >74 - Haute-Savoie</option><option value="75" >75 - Paris</option><option value="76" >76 - Seine-Maritime</option><option value="77" >77 - Seine-et-Marne</option><option value="78" >78 - Yvelines</option><option value="79" >79 - Deux-Sèvres</option><option value="80" >80 - Somme</option><option value="81" >81 - Tarn</option><option value="82" >82 - Tarn-et-Garonne</option><option value="83" >83 - Var</option><option value="84" >84 - Vaucluse</option><option value="85" >85 - Vendée</option><option value="86" >86 - Vienne</option><option value="87" >87 - Haute-Vienne</option><option value="88" >88 - Vosges</option><option value="89" >89 - Yonne</option><option value="90" >90 - Territoire de Belfort</option><option value="91" >91 - Essonne</option><option value="92" >92 - Hauts-de-Seine</option><option value="93" >93 - Seine-Saint-Denis</option><option value="94" >94 - Val-de-Marne</option><option value="95" >95 - Val-d'Oise</option><option value="971" >971 - Guadeloupe</option><option value="972" >972 - Martinique</option><option value="973" >973 - Guyane</option><option value="974" >974 - La Réunion</option><option value="976" >976 - Mayotte</option></select><label class="text-primary floating-label-with-multiselect" for="form_newsletter_6b15ca9cc6cbe_dpt_list">Choisir mes départements</label></div></div><div class=""><div class="mb-3 newsletter_form_wrapper"> 
+                    <div class="form-floating">
+                        <input type="email" class="form-control rounded-3" id="form_newsletter_6b15ca9cc6cbe_email" name="email" placeholder="Mon email" value="">
+                        <label class="text-primary" for="form_newsletter_6b15ca9cc6cbe_email">Mon email</label>
+                    </div>
+                </div><div class="newsletter_form_wrapper">               
+                    <button class="btn mt-md-0 btn-light rounded-3 w-100" type="submit">Je&nbsp;m'abonne</button>                    
+                </div>
+            
+            </div>
+
+    </form>
+    
+    <script> 
+$(document).ready(function() {const dptList = $("#form_newsletter_6b15ca9cc6cbe_dpt_list")[0];
+    if (dptList) {
+        const choices = new Choices(dptList, {
+        searchEnabled: false,
+        searchChoices: false,
+        removeItemButton: true,
+        customValue: "S\u00e9lectionner",
+        callbackOnInit: function () {
+            $('#form_newsletter_6b15ca9cc6cbe input[name="search_terms"]').css("width","100%");
+            if ($("#form_newsletter_6b15ca9cc6cbe_dpt_list").val().length > 0) {
+                $('#form_newsletter_6b15ca9cc6cbe input[name="search_terms"]').val("").css("width","1ch");
+            }
+        }
+        });
+        
+        dptList.addEventListener(
+          "addItem",
+          function(event) {            
+            $('#form_newsletter_6b15ca9cc6cbe input[name="search_terms"]').val("").css("width","1ch");
+          },
+          false,
+        );
+        
+        dptList.addEventListener(
+          "removeItem",
+          function(event) {   
+            if ($("#form_newsletter_6b15ca9cc6cbe_dpt_list").val().length == 0) {
+                $('#form_newsletter_6b15ca9cc6cbe input[name="search_terms"]').css("width","100%").val("Choisir mes d\u00e9partements");
+            }            
+          },
+          false,
+        );
+    }
+$(document).on('submit','form#form_newsletter_6b15ca9cc6cbe',function(e) {
+        e.preventDefault();
+        $('body').css( 'cursor', 'progress' );
+        var datas = $("form#form_newsletter_6b15ca9cc6cbe").serialize();
+        $('form#form_newsletter_6b15ca9cc6cbe .submit_2').attr('disabled','');
+        $('#form_newsletter_6b15ca9cc6cbe .newsletter_texte').slideUp().html('').slideDown();
+        console.log(datas);
+        
+        $.ajax({
+            url : '/ajax/newsletter2.php',data:datas,dataType:"text",type:'POST',
+            success: function(data) {
+                var obj = jQuery.parseJSON(data);
+                if(typeof obj.erreur != 'undefined') {
+                    $('#form_newsletter_6b15ca9cc6cbe .newsletter_texte').html('<p class="m-0">'+obj.erreur+'</p>');
+                    $('form#form_newsletter_6b15ca9cc6cbe .submit_2').removeAttr('disabled');
+                        
+                    if(typeof gtag=='function') gtag('event', 'Send', {
+                             'event_category' : 'Form Newsletter sidebar',
+                             'event_label' : 'Mail'
+                       });
+                }
+                else if(typeof obj.succes != 'undefined') {
+                    $('#form_newsletter_6b15ca9cc6cbe .newsletter_texte').html('<p class="m-0">'+obj.succes+'</p>');
+                    $('form#form_newsletter_6b15ca9cc6cbe .newsletter_form_wrapper').remove();
+                } 
+                $('body').css( 'cursor', 'default' );
+            }
+        });
+    }); 
+    
+    if(typeof gtag=='function') gtag('event', 'Display', {
+        'event_category' : 'Form Newsletter sidebar',
+        'event_label' : 'Init'
+    });
+
+}); 
+</script></div><div class="jeux p-4 bg-light my-5" data-view-id-type="5" data-view-id="931" data-view-bc="0"><a class="fw-bold h3 mt-0 mb-3 text-primary" href="https://www.jds.fr/jeux/gagnez-vos-invitations-pour-le-festival-momix-2027-05-12-2026-931_J">Jeu concours <span class="d-block mt-2 text-black font-size-18 fw-bold lh-sm">Gagnez vos invitations pour le Festival Momix 2027</span></a><a class="btn btn-secondary btn-sm mt-3" href="https://www.jds.fr/jeux/gagnez-vos-invitations-pour-le-festival-momix-2027-05-12-2026-931_J">Je participe</a><a class="d-block my-3" href="https://www.jds.fr/jeux/gagnez-vos-invitations-pour-le-festival-momix-2027-05-12-2026-931_J"><img class="border" loading="lazy" src="https://www.jds.fr/medias/image/momix-1187029-400-0.webp" width="400" alt="Gagnez vos invitations pour le Festival Momix 2027" /></a></div><div class="jeux p-4 bg-light my-5" data-view-id-type="5" data-view-id="930" data-view-bc="0"><a class="fw-bold h3 mt-0 mb-3 text-primary" href="https://www.jds.fr/jeux/musee-de-l-automobile-a-mulhouse-gagnez-vos-entrees-et-decouvrez-l-univers-de-bugatti-01-12-2026-930_J">Jeu concours <span class="d-block mt-2 text-black font-size-18 fw-bold lh-sm">Musée de l'Automobile à Mulhouse : gagnez vos entrées et découvrez l'univers de Bugatti</span></a><a class="btn btn-secondary btn-sm mt-3" href="https://www.jds.fr/jeux/musee-de-l-automobile-a-mulhouse-gagnez-vos-entrees-et-decouvrez-l-univers-de-bugatti-01-12-2026-930_J">Je participe</a><a class="d-block my-3" href="https://www.jds.fr/jeux/musee-de-l-automobile-a-mulhouse-gagnez-vos-entrees-et-decouvrez-l-univers-de-bugatti-01-12-2026-930_J"><img class="border" loading="lazy" src="https://www.jds.fr/medias/image/musee-de-l-automobile-a-mulhouse-gagnez-vos-entree-1179467-400-0.webp" width="400" alt="Musée de l&#039;Automobile à Mulhouse : gagnez vos entrées et découvrez l&#039;univers de Bugatti" /></a></div><hr><div class="wrapper_gp_div mb-2 sticky"><div class="regie_29">
+<!-- 300 X 600 BAS -->
+<ins id="pub_1636" class="adsbygoogle"
+     style="display:inline-block;width:300px;height:600px"
+     data-ad-client="ca-pub-4984827051088801"
+     data-ad-slot="9513867524"></ins>
+<script type="didomi/javascript" data-purposes="select_basic_ads">
+(adsbygoogle = window.adsbygoogle || []).push({});
+</script><div class="gp_div_affiche" data-id="1636" data-id-format="29"></div>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display', {'event_category' : 'pub','event_label' : '1636', 'non_interaction': true }); } });</script>
+<script type="didomi/javascript" data-purposes="select_basic_ads">window.addEventListener('gtag_loaded', function() { if(typeof gtag=='function') {gtag('event', 'display_format', {'event_category' : 'pub','event_label' : '29', 'non_interaction': true }); } });</script>
+</div>
+</div></div></div></div></div><footer id="footer" class="mt-5 py-5 px-3 bg-dark text-white">    
+    <div class="container">     
+    <div class="row">
+        
+        <div class="col-md-6 col-lg-4 order-lg-first">
+            <hr class="my-5 d-md-none">
+            <p class="h2 mb-0 mt-0">C'est quoi le JDS&nbsp;?</p>
+            <p class="my-4">JDS, c'est le guide de référence pour sortir, découvrir et profiter. Agenda, restaurants, bons plans : on s'occupe de tout.</p>
+
+                <p class="h2 mt-0">Rejoignez-nous sur</p>
+                
+        <p class="font-size-32">
+            <a href="https://www.facebook.com/jdssorties/" class="mx-1 text-white" target="_blank" data-event-label="share_facebook"><i class="bi bi-facebook"></i></a>
+            <a href="https://www.instagram.com/jds_sorties/" class="mx-1 text-white" target="_blank" data-event-label="share_instagram"><i class="bi bi-instagram"></i></a>       
+        </p>
+                        <p class="font-size-32">
+                    <span class="font-size-14">Téléchargez l'appli JDS&nbsp;:</span>
+                <a href="https://market.android.com/details?id=fr.jds.app" class="mx-1 text-white" target="_blank"><i class="bi bi-android2"></i></a><a href="https://itunes.apple.com/fr/app/jds-les-sorties-en-alsace/id467323730?mt=8" class="mx-1 text-white" target="_blank"><i class="bi bi-apple"></i></a>   
+                </p>
+             
+        </div>
+
+        <div class="col-md-6 col-lg-4 order-first order-lg-6">
+           
+             <div id="footer_newsletter" class="">                                  
+                <p class="mt-0 mb-3 h2">Newsletter JDS</p><p class="lh-sm font-size-13">J-4 avant votre dose hebdomadaire. Bons plans, sorties, événements : la sélection de la rédaction JDS, chaque jeudi.</p>                         
+                <form id="form_newsletter_6b15ca9cc6d78" class="newsletter-form mt-3" autocomplete="off">      
+        <input type="hidden" name="method" value="subscribe" />
+        <input type="hidden" name="newsletter_key" value="6b15ca9ccd992" />
+        <div class="newsletter_texte alert alert-info" style="display: none;" role="alert"></div>
+
+        <div class="mb-3 newsletter_form_wrapper text-dark"><div class="form-floating"><select id="form_newsletter_6b15ca9cc6d78_dpt_list" class="multiselect" name="dpt[]" multiple><option value="01" >01 - Ain</option><option value="02" >02 - Aisne</option><option value="03" >03 - Allier</option><option value="04" >04 - Alpes de Hautes-Provence</option><option value="05" >05 - Hautes-Alpes</option><option value="06" >06 - Alpes-Maritimes</option><option value="07" >07 - Ardèche</option><option value="08" >08 - Ardennes</option><option value="09" >09 - Ariège</option><option value="10" >10 - Aube</option><option value="11" >11 - Aude</option><option value="12" >12 - Aveyron</option><option value="13" >13 - Bouches du Rhône</option><option value="14" >14 - Calvados</option><option value="15" >15 - Cantal</option><option value="16" >16 - Charente</option><option value="17" >17 - Charente-Maritime</option><option value="18" >18 - Cher</option><option value="19" >19 - Corrèze</option><option value="21" >21 - Côte d'Or</option><option value="22" >22 - Côtes d'Armor</option><option value="23" >23 - Creuse</option><option value="24" >24 - Dordogne</option><option value="25" >25 - Doubs</option><option value="26" >26 - Drôme</option><option value="27" >27 - Eure</option><option value="28" >28 - Eure-et-Loir</option><option value="29" >29 - Finistère</option><option value="2A" >2A - Corse-du-Sud</option><option value="2B" >2B - Haute-Corse</option><option value="30" >30 - Gard</option><option value="31" >31 - Haute-Garonne</option><option value="32" >32 - Gers</option><option value="33" >33 - Gironde</option><option value="34" >34 - Hérault</option><option value="35" >35 - Ille-et-Vilaine</option><option value="36" >36 - Indre</option><option value="37" >37 - Indre-et-Loire</option><option value="38" >38 - Isère</option><option value="39" >39 - Jura</option><option value="40" >40 - Landes</option><option value="41" >41 - Loir-et-Cher</option><option value="42" >42 - Loire</option><option value="43" >43 - Haute-Loire</option><option value="44" >44 - Loire-Atlantique</option><option value="45" >45 - Loiret</option><option value="46" >46 - Lot</option><option value="47" >47 - Lot-et-Garonne</option><option value="48" >48 - Lozère</option><option value="49" >49 - Maine-et-Loire</option><option value="50" >50 - Manche</option><option value="51" >51 - Marne</option><option value="52" >52 - Haute-Marne</option><option value="53" >53 - Mayenne</option><option value="54" >54 - Meurthe-et-Moselle</option><option value="55" >55 - Meuse</option><option value="56" >56 - Morbihan</option><option value="57" >57 - Moselle</option><option value="58" >58 - Nièvre</option><option value="59" >59 - Nord</option><option value="60" >60 - Oise</option><option value="61" >61 - Orne</option><option value="62" >62 - Pas-de-Calais</option><option value="63" >63 - Puy-de-Dôme</option><option value="64" >64 - Pyrénées-Atlantiques</option><option value="65" >65 - Hautes-Pyrénées</option><option value="66" >66 - Pyrénées-Orientales</option><option value="67" >67 - Bas-Rhin</option><option value="68" >68 - Haut-Rhin</option><option value="69" >69 - Rhône</option><option value="70" >70 - Haute-Saône</option><option value="71" >71 - Saône-et-Loire</option><option value="72" >72 - Sarthe</option><option value="73" >73 - Savoie</option><option value="74" >74 - Haute-Savoie</option><option value="75" >75 - Paris</option><option value="76" >76 - Seine-Maritime</option><option value="77" >77 - Seine-et-Marne</option><option value="78" >78 - Yvelines</option><option value="79" >79 - Deux-Sèvres</option><option value="80" >80 - Somme</option><option value="81" >81 - Tarn</option><option value="82" >82 - Tarn-et-Garonne</option><option value="83" >83 - Var</option><option value="84" >84 - Vaucluse</option><option value="85" >85 - Vendée</option><option value="86" >86 - Vienne</option><option value="87" >87 - Haute-Vienne</option><option value="88" >88 - Vosges</option><option value="89" >89 - Yonne</option><option value="90" >90 - Territoire de Belfort</option><option value="91" >91 - Essonne</option><option value="92" >92 - Hauts-de-Seine</option><option value="93" >93 - Seine-Saint-Denis</option><option value="94" >94 - Val-de-Marne</option><option value="95" >95 - Val-d'Oise</option><option value="971" >971 - Guadeloupe</option><option value="972" >972 - Martinique</option><option value="973" >973 - Guyane</option><option value="974" >974 - La Réunion</option><option value="976" >976 - Mayotte</option></select><label class="text-primary floating-label-with-multiselect" for="form_newsletter_6b15ca9cc6d78_dpt_list">Choisir mes départements</label></div></div><div class=""><div class="mb-3 newsletter_form_wrapper"> 
+                    <div class="form-floating">
+                        <input type="email" class="form-control rounded-3" id="form_newsletter_6b15ca9cc6d78_email" name="email" placeholder="Mon email" value="">
+                        <label class="text-primary" for="form_newsletter_6b15ca9cc6d78_email">Mon email</label>
+                    </div>
+                </div><div class="newsletter_form_wrapper">               
+                    <button class="btn mt-md-0 btn-light rounded-3 w-100" type="submit">Je&nbsp;m'abonne</button>                    
+                </div>
+            
+            </div>
+
+    </form>
+    
+    <script> 
+$(document).ready(function() {const dptList = $("#form_newsletter_6b15ca9cc6d78_dpt_list")[0];
+    if (dptList) {
+        const choices = new Choices(dptList, {
+        searchEnabled: false,
+        searchChoices: false,
+        removeItemButton: true,
+        customValue: "S\u00e9lectionner",
+        callbackOnInit: function () {
+            $('#form_newsletter_6b15ca9cc6d78 input[name="search_terms"]').css("width","100%");
+            if ($("#form_newsletter_6b15ca9cc6d78_dpt_list").val().length > 0) {
+                $('#form_newsletter_6b15ca9cc6d78 input[name="search_terms"]').val("").css("width","1ch");
+            }
+        }
+        });
+        
+        dptList.addEventListener(
+          "addItem",
+          function(event) {            
+            $('#form_newsletter_6b15ca9cc6d78 input[name="search_terms"]').val("").css("width","1ch");
+          },
+          false,
+        );
+        
+        dptList.addEventListener(
+          "removeItem",
+          function(event) {   
+            if ($("#form_newsletter_6b15ca9cc6d78_dpt_list").val().length == 0) {
+                $('#form_newsletter_6b15ca9cc6d78 input[name="search_terms"]').css("width","100%").val("Choisir mes d\u00e9partements");
+            }            
+          },
+          false,
+        );
+    }
+$(document).on('submit','form#form_newsletter_6b15ca9cc6d78',function(e) {
+        e.preventDefault();
+        $('body').css( 'cursor', 'progress' );
+        var datas = $("form#form_newsletter_6b15ca9cc6d78").serialize();
+        $('form#form_newsletter_6b15ca9cc6d78 .submit_2').attr('disabled','');
+        $('#form_newsletter_6b15ca9cc6d78 .newsletter_texte').slideUp().html('').slideDown();
+        console.log(datas);
+        
+        $.ajax({
+            url : '/ajax/newsletter2.php',data:datas,dataType:"text",type:'POST',
+            success: function(data) {
+                var obj = jQuery.parseJSON(data);
+                if(typeof obj.erreur != 'undefined') {
+                    $('#form_newsletter_6b15ca9cc6d78 .newsletter_texte').html('<p class="m-0">'+obj.erreur+'</p>');
+                    $('form#form_newsletter_6b15ca9cc6d78 .submit_2').removeAttr('disabled');
+                        
+                    if(typeof gtag=='function') gtag('event', 'Send', {
+                             'event_category' : 'Form Newsletter footer',
+                             'event_label' : 'Mail'
+                       });
+                }
+                else if(typeof obj.succes != 'undefined') {
+                    $('#form_newsletter_6b15ca9cc6d78 .newsletter_texte').html('<p class="m-0">'+obj.succes+'</p>');
+                    $('form#form_newsletter_6b15ca9cc6d78 .newsletter_form_wrapper').remove();
+                } 
+                $('body').css( 'cursor', 'default' );
+            }
+        });
+    }); 
+    
+    if(typeof gtag=='function') gtag('event', 'Display', {
+        'event_category' : 'Form Newsletter footer',
+        'event_label' : 'Init'
+    });
+
+}); 
+</script>   
+            </div>
+
+        </div>
+        <div class="col-md-12 col-lg-3 offset-lg-1 order-lg-last">
+     
+            <hr class="my-5 d-md-none">
+            
+            <p class="h2 mt-4 mb-0 mt-lg-0">Publier sur JDS</p>
+            <p>Publiez vos événements et lieux gratuitement sur le site jds.fr. Bénéficiez d'une visibilité auprès de nos millions de visiteurs mensuels !</p>                
+            <p class=""><a href="https://pro.jds.fr?utm_source=jds.fr&utm_medium=footer&utm_campaign=link_publier_info" class="btn btn-outline-light rounded-pill">Je publie sur le JDS</a></p>    
+            
+            
+            <p class="h2 mt-4 mb-0">Annonceurs</p>
+            <p>Discutons ensemble de votre communication</p>          
+            <p class=""><a href="https://www.jds.fr/blog/" class="btn btn-outline-light rounded-pill">Je découvre les solutions</a></p>
+           
+            </div>
+        </div>
+        <div class="col-12">
+            <hr class="my-5">
+
+            <ul class="list-unstyled font-size-14 d-lg-flex justify-content-between">
+            <li class="mb-1 me-2"><a href="https://www.jds.fr/actu/journal-des-spectacles-magazine-mulhouse-colmar-haut-rhin-alsace-837_A" class="text-light">Qui sommes-nous ?</a></li><li class="mb-1 me-2"><a href="https://www.jds.fr/blog/mentions-legales/" class="text-light">Infos légales / Affiliation</a></li><li class="mb-1 me-2"><a href="https://www.jds.fr/blog/cookies/" class="text-light">Cookies</a></li><li class="mb-1 me-2"><a href="javascript:Didomi.preferences.show()" class="text-light">Modifier mes choix de cookies</a></li><li class="mb-1 me-2"><a href="https://www.jds.fr/actu/comment-vous-desabonner-des-notifications-jds-340946_A" class="text-light">Se désabonner des notifications</a></li><li class="mb-1 me-2"><a href="https://www.jds.fr/contact/" class="text-light">Nous contacter</a></li><li class="mb-1 me-2"><a href="https://www.jds.fr/blog/offres-emploi-mulhouse-alsace/" class="text-light">Emploi</a></li><li class="mb-1 me-2"><a href="https://www.jds.fr/blog/" class="text-light">Publicité</a></li>  
+            </ul>
+
+            <p class="font-size-14">Copyright 2008-2026 jds.fr</p>
+        </div>
+    </div> <!-- fin row -->        
+    </div> <!-- fin container -->
+</footer><div id="search-form-menu-container" class="search-form-menu-container bg-light hidden text-center py-3 py-lg-4">
+    <div class="container px-4 px-md-3">
+        <div
+            id="search-app"
+            data-endpoint="/ajax/search.php"
+            data-placeholder-text="ex. : concert"
+            data-index-event="jds_event"
+            data-index-city="jds_city"
+            data-index-departement="jds_departement"
+            data-index-venue="jds_venue"
+            data-index-article="jds_article"
+            data-index-artist="jds_artist"
+            data-index-activity="jds_activity"
+            data-index-global="jds_global"
+                    ></div>
+    </div>
+</div>
+
+<div id="header-city-dropdown-modal" class="modal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0">
+                <p class="modal-title m-0">Choisissez une ville spécifique</p>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="ville-selector-mode" name="ville-selector-mode" value="default" />
+                <input type="hidden" id="ville-selector-id-genre" name="ville-selector-id-genre" value="0" />
+                <input type="text" class="form-control form-control-lg shadow-lg rounded-3" id="ville-selector-modal" placeholder="Entrez le nom de votre ville">
+                <div id="ville-selector-container-modal"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-newsletter">
+    <a href="https://www.jds.fr/newsletter-archives/toutes-les-newsletter-jds-fr?origin=modal-newsletter" class="bg-primary font-size-13 px-2rem text-white d-flex align-items-center h-100 modal-newsletter-link">
+        <div class="container p-0 px-md-2rem">
+            <div class="d-flex d-lg-block justify-content-between h-100 align-items-center">
+            <span class="text-ellipsis">Vos idées sorties du week-end</span>
+            <u class="ms-2">S'inscrire</u>
+            </div>
+        </div>
+    </a>
+</div>
+
+<script defer>
+$(document).ready(function() {
+    $('#ville-selector-modal').keyup(function() {
+        if($(this).val().length==0) { $("#ville-selector-container-modal").html(""); return; }
+        if($(this).val().length<2) { return; }
+
+        $.post("/ajax/recherche_ville_fonction.php", { term: $(this).val(), mode:$('#ville-selector-mode').val(), id_genre: $('#ville-selector-id-genre').val() })
+        .done(function(data) {
+
+            $("#ville-selector-container-modal").html('<p class="mt-4">Cliquez sur votre ville :</p><ul class="list-unstyled font-size-16"></ul>');
+            obj=JSON.parse(data);
+            obj.forEach(function(item){
+            $("#ville-selector-container-modal").find("ul").append('<li class="p-3 border-bottom"><a href="'+item.url+'" class="text-dark"><i class="bi bi-geo-fill text-primary me-1"></i> '+item.label+'</a></li>');
+        });
+        });
+    }); 
+});
+</script>
+</div><script defer src="/libs/jquery/magnific-popup/jquery.magnific-popup.min.js?v=201"></script><script defer src="/scripts/slick.min.js?v=201"></script><script defer src="/libs/choices/scripts/choices.js?v=201"></script><script defer src="/libs/lightbox2/js/lightbox.min.js?v=201"></script><script defer src="/scripts/functions_footer.js?v=201"></script><script>const { createApp, ref, computed, watch, onMounted, onBeforeUnmount, nextTick, reactive } = Vue;</script><script src="/scripts/search.app.js?v=201"></script><script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-messaging-compat.js"></script>
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyBjBC01qlzGVLYWWE8D0rrOzL2cSfIf7MQ",
+    authDomain: "journal-des-spectacles-dd5d0.firebaseapp.com",
+    databaseURL: "https://journal-des-spectacles-dd5d0.firebaseio.com",
+    projectId: "journal-des-spectacles-dd5d0",
+    storageBucket: "journal-des-spectacles-dd5d0.appspot.com",
+    messagingSenderId: "37707045198",
+    appId: "1:37707045198:web:e58879e2e7f9adf0"
+  };
+const vapidKey = "BB2gRQtko-8CqzZbrzzlGBwMim_ThaPkNdzqi780Y7ku5VmG_E_DwFJnrJXB7_pNJKn9UTbIchVKfijBHNteuu8";
+  
+firebase.initializeApp(firebaseConfig);
+const messaging = firebase.messaging();
+
+var browserName = (function (agent) {        
+    switch (true) {
+        case agent.indexOf("edge") > -1: return "Edge"; // ms
+        case agent.indexOf("edg/") > -1: return "Edge"; // (chromium based)
+        case agent.indexOf("chrome") > -1 && !!window.chrome: return "Chrome";
+        case agent.indexOf("firefox") > -1: return "Firefox";
+        case agent.indexOf("safari") > -1: return "Safari";
+        default: return "other";
+    }
+})(window.navigator.userAgent.toLowerCase());
+    
+function fcm_resetUI() { 
+    if(!isTokenSentToServer()) {
+        if(window.navigator.userAgent.toLowerCase().indexOf('iphone')!==-1) { return; } // fix bug safari iphone    
+        if(browserName=='Chrome') { $('#web_push_dialog').addClass('chrome'); }
+        if(browserName=='Edge') { $('#web_push_dialog').addClass('edge'); }
+        if(browserName=='Firefox') { $('#web_push_dialog').addClass('firefox'); }
+        if(Notification.permission=='default') {
+            if(localStorage.getItem('euconsent-v2') || document.cookie.match(/^(.*;)?\s*euconsent-v2\s*=\s*[^;]+(.*)?$/)) { requestPushDialog(); }
+        }
+        else if(Notification.permission=='granted') {
+            messaging.getToken({ vapidKey:vapidKey }).then((currentToken) => {   
+                                if (currentToken) {
+                    sendTokenToServer(currentToken);
+                } else {
+                  setTokenSentToServer(false);
+                  if(localStorage.getItem('euconsent-v2') || document.cookie.match(/^(.*;)?\s*euconsent-v2\s*=\s*[^;]+(.*)?$/)) { requestPushDialog(); }
+                }
+            }).catch((err) => {
+                
+                setTokenSentToServer(false);
+            });
+        }    
+    }
+}
+//window.fcm_resetUI = fcm_resetUI;
+function sendTokenToServer(currentToken) {
+    if (!isTokenSentToServer()) {
+        setTokenSentToServer(true);
+        $.post( "/ajax/firebase_register_v2.php",  { token: currentToken, dpt:'0', region:'0', region_ancienne:'0' });      
+        if(typeof gtag=="function") {
+            gtag("event", "subscription", {
+                "event_category" : "Firebase",
+                "event_label" : "Web push",
+                "non_interaction": true
+            });            
+        }
+    } 
+}
+function isTokenSentToServer() {
+    var web_push_cookie = $.cookie('web_push');       
+    if(typeof web_push_cookie === 'undefined' || web_push_cookie===false) return false;
+    return true;
+}
+function setTokenSentToServer(sent) {
+    if(sent) $.cookie('web_push',true, {path: '/',domain:'.jds.fr'}); 
+    else $.cookie('web_push',false, {path: '/',domain:'.jds.fr'}); 
+}
+function requestPushDialog() {
+    $.magnificPopup.open({
+        items: {
+            src: '#web_push_dialog', // can be a HTML string, jQuery object, or CSS selector
+            type: 'inline'
+          },
+        alignTop : true,
+        showCloseBtn : true,
+        //closeOnBgClick: ((browserName!='Firefox' &&  && !$('#web_push_dialog').hasClass('mobile'))?false:true),
+        callbacks: {
+            open: function() {                 
+                $('.mfp-bg').css('position','fixed');      
+                if(browserName!='Firefox') {
+                    if(!$('#web_push_dialog').hasClass('mobile')) {
+                        $('.mfp-bg').css('opacity',.0).css('width','auto').css('height','auto');
+                        $('html').css('overflow','auto');  
+                        $('.mfp-wrap').css('width','auto').css('height','auto');
+                    }
+                    else {
+                        $('html').css('overflow','hidden');  
+                    }
+                }
+                else {
+                    $('.mfp-bg').css('opacity',.75).css('background','#fff');
+                }
+
+            },
+            close: function() {
+                $('html').css('overflow','auto'); 
+            }
+        }    
+    }); 
+    if(browserName!='Firefox') { requestPermission(); } // sur firefox, l'ouverture de permission automatique ne marche pas alors on remet les boutons
+}
+function requestPermission() {   
+    Notification.requestPermission().then((permission) => {
+      if (permission === 'granted') {
+            fcm_resetUI();
+            $.magnificPopup.close();
+      } else {
+            $.magnificPopup.close();
+      }
+    });
+}
+$(document).on('click','#web_push_dialog button',function() {
+    //firefox
+    if($(this).hasClass('accept')) requestPermission();
+    if($(this).hasClass('deny')) setTokenSentToServer(true);    
+    
+    $.magnificPopup.close();       
+});
+</script>
+
+<div id="web_push_dialog" class="mfp-hide desktop">
+    <div class="popup-content p-3">
+        <img class="logo-mobile" loading="lazy" src="/images/new/logo-jds.svg?v=201" width="40" height="40" alt="jds.fr">
+        <p class="popup-title mb-3"><strong>Recevez les meilleures idées sorties par notification web !</strong></p>
+        <p class="text-primary font-weight-bold text-danger font-size-14 mb-2">Aucun email requis.</p>
+        <p class="text-gray-600 font-size-14 mb-0">Autoriser les notifications pour continuer.</p>
+        <hr class="hide-mobile">
+        <div class="p-3 hide-mobile text-center bg-primary"><img loading="lazy" src="/images/new/logo-jds-white.svg?v=201" width="100" height="100" alt="jds.fr"></div>
+        <div class="arrow text-gray-800"><i class="bi bi-arrow-down-circle-fill"></i></div>
+    </div>
+    <div class="popup-content-firefox p-3">
+        <div class="row">
+            <div class="col-md-3 pr-0 col-3"><img loading="lazy" src="/images/new/logo-jds.svg?v=201" alt="Logo JDS" class="popup-logo"></div>
+            <div class="col-md-9 col-9">
+              <p class="popup-title"><strong>Recevez les meilleures idées sorties par notification web !</strong></p>
+              <p class="text-primary font-weight-bold text-danger font-size-14 mb-2">Aucun email requis.</p>
+              <p class="text-gray-600 font-size-14 mb-3">Une seconde fenêtre va s'ouvrir vous invitant à autoriser les notifications</p>
+              <div class="popup-footer text-right"><button class="btn btn-outline-primary rounded-pill btn-sm me-3 deny">Refuser</button><button class="btn btn-primary rounded-pill btn-sm me-3 accept">Autoriser</button></div>
+            </div>
+        </div>
+    </div>
+</div><script type="didomi/javascript" data-purposes="select_basic_ads" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4984827051088801"
+     crossorigin="anonymous"></script></body></html>
