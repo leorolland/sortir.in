@@ -30,33 +30,38 @@ func KindFromString(s string) Kind {
 	s = strings.ToLower(s)
 
 	switch s {
-	case "movie", "movies", "ecrans":
+	case "movie", "movies", "ecrans", "cinema", "ciné", "cinéma", "projection", "film":
 		return KindMovie
-	case "concert", "concerts", "spectacle musical":
+	case "concert", "concerts", "spectacle musical", "musique", "music",
+		"rap", "jazz", "pop", "rock", "metal", "electro", "classical", "classique",
+		"chanson", "slam", "folk", "blues", "funk", "reggae", "hip-hop", "techno",
+		"house", "dj", "opera", "opéra":
 		return KindConcert
 	case "festival", "festivals":
 		return KindFestival
-	case "theater", "theaters", "théâtre", "humour":
+	case "theater", "theaters", "théâtre", "theatre", "humour", "comedy", "comédie",
+		"stand-up", "spectacle", "cabaret", "conte", "poetry", "poésie",
+		"performing-arts", "performances", "jeune public":
 		return KindTheater
 	case "solidarité":
 		return KindSolidarity
-	case "party", "dance", "live-music", "parties", "danse":
+	case "party", "dance", "live-music", "parties", "danse", "christmas", "noël", "entertainment":
 		return KindParty
 	case "karaoke":
 		return KindKaraoke
-	case "business", "meetups", "workshops":
+	case "business", "meetups", "workshops", "technology":
 		return KindBusiness
 	case "food-drinks", "gourmand":
 		return KindFoodDrinks
-	case "sports", "sport":
+	case "sports", "sport", "randonnée", "randonnées", "rando", "vélo", "velo", "yoga", "fitness", "running":
 		return KindSports
-	case "exhibitions", "expo", "conférence", "salon", "art contemporain":
+	case "exhibitions", "expo", "exposition", "expositions", "conférence", "conférences", "conferences", "salon", "art contemporain", "history", "histoire":
 		return KindExhibitions
 	case "health-wellness":
 		return KindHealthWellness
 	case "cirque":
 		return KindCircus
-	case "workshop", "atelier", "littérature", "enfants", "loisirs", "nature":
+	case "workshop", "atelier", "littérature", "enfants", "loisirs", "nature", "filmmaking":
 		return KindWorkshop
 	case "market", "marché", "marché alimentaire":
 		return KindMarket

@@ -19,6 +19,20 @@ func TestKindFromStringSuccess(t *testing.T) {
 		{input: "workshops", expected: KindBusiness},
 		{input: "unknown", expected: KindUnknown},
 		{input: "foo bar", expected: KindUnknown},
+		// openagenda keywords previously falling through to unknown
+		{input: "Exposition", expected: KindExhibitions},
+		{input: "rap", expected: KindConcert},
+		{input: "jazz", expected: KindConcert},
+		{input: "Jazz", expected: KindConcert},
+		{input: "randonnée", expected: KindSports},
+		{input: "conte", expected: KindTheater},
+		// allevents categories previously falling through to unknown
+		{input: "theatre", expected: KindTheater},
+		{input: "comedy", expected: KindTheater},
+		{input: "conferences", expected: KindExhibitions},
+		{input: "christmas", expected: KindParty},
+		{input: "performing-arts", expected: KindTheater},
+		{input: "music", expected: KindConcert},
 	}
 	for _, test := range tests {
 		t.Run(test.input, func(t *testing.T) {

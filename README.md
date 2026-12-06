@@ -71,6 +71,23 @@ loop for each collector
 end
 ```
 
+#### Event categorization: Bayes, not AI
+
+Sources don't all expose a category, so uncategorized events go through a
+two-stage classifier in pure Go — no LLM, no embedding API, no GPU:
+
+1. **Exact match** — ~90 curated keywords cover the 16 event kinds
+   ("exposition" → exhibitions, "jazz" → concert, "theatre" → theater).
+2. **Naive Bayes** — trained at startup on 1,808 labeled events embedded
+   as JSON, it reads the title, place and source URL and picks the most
+   probable kind; anything contested stays uncategorized, because a wrong
+   kind hides an event from its real filter while a missing one merely
+   skips every filter.
+
+Measured on a 10% holdout: **94.9% precision at 86% coverage**. Around
+Lyon, that moved openagenda's uncategorized share down to 5% — ~7,000
+previously unknown events across the database now land in a kind.
+
 ## 🚀 Getting Started
 
 ### Prerequisites

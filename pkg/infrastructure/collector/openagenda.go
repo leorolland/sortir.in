@@ -179,6 +179,15 @@ func openAgendaRecordToEvents(record openAgendaRecord, now time.Time) []applicat
 	}
 
 	kind := application.FirstKindMatch(record.Keywords)
+	if kind == application.KindUnknown {
+		kind = application.ClassifyKind(application.KindSignals{
+			Title:    record.Title,
+			Keywords: record.Keywords,
+			Place:    record.LocationName,
+			Address:  openAgendaAddress(record),
+			Source:   record.CanonicalURL,
+		})
+	}
 	timings := openAgendaUpcomingTimings(record, now)
 
 	events := []application.Event{}

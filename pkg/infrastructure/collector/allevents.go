@@ -278,9 +278,20 @@ func categoryQueryToEvents(allEventsResp allEventsCategoryQueryResponse) ([]appl
 			place = *eventData.Location
 		}
 
+		kind := application.FirstKindMatch(append(eventData.Categories, eventData.CustomParams.HighConfidenceMergedLookup...))
+		if kind == application.KindUnknown {
+			kind = application.ClassifyKind(application.KindSignals{
+				Title:    eventData.Eventname,
+				Keywords: eventData.CustomParams.HighConfidenceMergedLookup,
+				Place:    place,
+				Address:  eventData.Venue.Street,
+				Source:   eventData.ShareURL,
+			})
+		}
+
 		event := application.Event{
 			Name:   eventData.Eventname,
-			Kind:   application.FirstKindMatch(append(eventData.Categories, eventData.CustomParams.HighConfidenceMergedLookup...)),
+			Kind:   kind,
 			Genres: eventData.CustomParams.HighConfidenceMergedLookup,
 			Begin:  startTime,
 			End:    endTime,
@@ -407,9 +418,14 @@ func mobileQueryToEvents(allEventsResp allEventsMobileQueryResponse) ([]applicat
 		}
 
 		event := application.Event{
-			Name:   eventData.Eventname,
-			Kind:   application.KindUnknown, // Default kind since mobile API doesn't provide categories
-			Genres: []string{},              // No genres in the mobile API response
+			Name: eventData.Eventname,
+			Kind: application.ClassifyKind(application.KindSignals{ // the mobile API provides no categories
+				Title:   eventData.Eventname,
+				Place:   place,
+				Address: eventData.Venue.Street,
+				Source:  eventData.ShareURL,
+			}),
+			Genres: []string{}, // No genres in the mobile API response
 			Begin:  startTime,
 			End:    endTime,
 			Loc: application.EventLocation{

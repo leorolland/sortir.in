@@ -119,11 +119,13 @@ func TestOpenAgendaRecordsToEvents(t *testing.T) {
 		t.Errorf("unexpected city: got %q, want %q", jeudi.Loc.City, "Paris")
 	}
 
+	// The bicentenaire agenda carries no keywords: its records resolve
+	// through the per-agenda default kind.
 	if expositionCount != 23 {
 		t.Errorf("expected 23 exposition occurrences, got %d", expositionCount)
 	}
-	if exposition.Kind != application.KindUnknown {
-		t.Errorf("unexpected kind: got %q, want %q", exposition.Kind, application.KindUnknown)
+	if exposition.Kind != application.KindExhibitions {
+		t.Errorf("unexpected kind: got %q, want %q", exposition.Kind, application.KindExhibitions)
 	}
 
 	if cabaret == nil {
@@ -146,11 +148,13 @@ func TestOpenAgendaRecordsToEvents(t *testing.T) {
 		t.Errorf("unexpected kind: got %q, want %q", paradoxe.Kind, application.KindTheater)
 	}
 
+	// No keywords, but the source slug carries "salon": the classifier
+	// resolves it instead of leaving it unknown.
 	if salon == nil {
 		t.Fatalf("expected the SALON event")
 	}
-	if salon.Kind != application.KindUnknown {
-		t.Errorf("unexpected kind: got %q, want %q", salon.Kind, application.KindUnknown)
+	if salon.Kind != application.KindBusiness {
+		t.Errorf("unexpected kind: got %q, want %q", salon.Kind, application.KindBusiness)
 	}
 	if len(salon.Genres) != 3 {
 		t.Errorf("unexpected genres: %v", salon.Genres)
