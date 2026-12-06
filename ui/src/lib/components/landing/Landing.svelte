@@ -181,7 +181,13 @@
   });
 
   // Rows grouped under one header per day; today and tomorrow are named.
-  type DayGroup = { key: number; num: string; label: string; events: Row[] };
+  type DayGroup = { key: number; num: string; label: string; events: Row[]; moviesShown: number; moviesHidden: number };
+
+  // Films flood the program by sheer volume and would push everything else
+  // below the fold: ten a day stay listed, the rest hide behind a
+  // reveal button. Clicking it removes the masker for the whole session.
+  const MAX_MOVIES_PER_DAY = 10;
+  let moviesExpanded = $state(false);
 
   const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   const dayNumFormat = new Intl.DateTimeFormat("fr-FR", { day: "2-digit" });
@@ -217,9 +223,18 @@
           num: dayNumFormat.format(date),
           label: (prefix + dayFormat.format(date)).toUpperCase(),
           events: [],
+          moviesShown: 0,
+          moviesHidden: 0,
         };
         byKey.set(key, group);
         groups.push(group);
+      }
+      if (event.kind === "movie" && !moviesExpanded) {
+        if (group.moviesShown >= MAX_MOVIES_PER_DAY) {
+          group.moviesHidden += 1;
+          continue;
+        }
+        group.moviesShown += 1;
       }
       group.events.push(event);
     }
@@ -381,7 +396,7 @@
           <header class="day-head">
             <span class="day-num" aria-hidden="true">{group.num}</span>
             <span class="day-label">{group.label}</span>
-            <span class="day-count">{group.events.length}</span>
+            <span class="day-count">{group.events.length + group.moviesHidden}</span>
           </header>
           {#each group.events as event, i (event.id)}
             <button
@@ -458,6 +473,12 @@
               </div>
             {/if}
           {/each}
+          {#if group.moviesHidden > 0}
+            <button type="button" class="movies-reveal" onclick={() => (moviesExpanded = true)}>
+              <span class="movies-reveal-count">{group.moviesHidden}</span>
+              {group.moviesHidden === 1 ? "autre film masqué" : "autres films masqués"} — cliquer pour afficher
+            </button>
+          {/if}
         {/each}
       </section>
     {/if}
@@ -702,6 +723,38 @@
     margin: 0 0 16px calc(var(--col-time) + 16px);
     padding: 10px 0 0 14px;
     border-left: 2px solid #e30613;
+  }
+
+  /* Masked-films reveal: a quiet timetable row closing the day group,
+     text aligned on the title column; the count takes the accent red */
+  .movies-reveal {
+    display: block;
+    width: 100%;
+    appearance: none;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid #e6e6e6;
+    margin: 0;
+    padding: 12px 0 12px calc(var(--col-time) + 16px);
+    -webkit-tap-highlight-color: transparent;
+    color: #777;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+
+  .movies-reveal-count {
+    color: #e30613;
+    margin-right: 4px;
+  }
+
+  .movies-reveal:hover {
+    color: #111;
   }
 
   .detail-media {
@@ -1072,6 +1125,10 @@
        column indent and the red rule sits flush at the sheet edge */
     .event-detail {
       margin-left: 0;
+      padding-left: 12px;
+    }
+
+    .movies-reveal {
       padding-left: 12px;
     }
 
