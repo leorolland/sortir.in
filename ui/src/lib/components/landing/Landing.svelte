@@ -599,6 +599,12 @@
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
           </a>
+          <a href="/a-propos/" onclick={() => (menuOpen = false)}>
+            <span>À propos</span>
+            <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
+              <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+            </svg>
+          </a>
           <a
             href="https://github.com/leorolland/sortir.in"
             target="_blank"

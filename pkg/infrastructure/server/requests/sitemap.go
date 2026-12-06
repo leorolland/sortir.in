@@ -89,6 +89,7 @@ func serveSitemapPages(e *core.RequestEvent) error {
 	urls := []sitemapURL{
 		{Loc: base + "/"},
 		{Loc: base + "/villes/"},
+		{Loc: base + "/a-propos/"},
 	}
 	for _, city := range cities {
 		urls = append(urls, sitemapURL{Loc: base + "/villes/" + slugify(city.Name) + "/"})

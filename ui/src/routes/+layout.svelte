@@ -7,6 +7,8 @@
   import { metadata } from "$lib/metadata";
   const { data, children } = $props();
   const config = $derived(data.config ?? {});
+  // a page load can override the layout title with a `title` key (a-propos)
+  const pageTitle = $derived($page.data.title ?? $metadata.title);
 
   $effect(() => {
     if ($page.error) {
@@ -16,7 +18,7 @@
 </script>
 
 <svelte:head>
-  <title>{$metadata.title}{config.site?.name ? ` | ${config.site.name}` : ''}</title>
+  <title>{pageTitle}{config.site?.name ? ` | ${config.site.name}` : ''}</title>
 </svelte:head>
 
 <!-- Rendered only when alerts exist: a transparent fixed overlay at the top
