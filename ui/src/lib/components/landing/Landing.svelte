@@ -29,6 +29,12 @@
     if (g.count !== null && !g.countFailed) countRoll.target = g.count;
   });
 
+  let menuOpen = $state(false);
+  const onWindowPointerDown = (event: PointerEvent) => {
+    if (!menuOpen) return;
+    if (!(event.target instanceof Element) || !event.target.closest(".field-foot")) menuOpen = false;
+  };
+
   // The roll repaints one text line per frame; cap the paint at ~30fps —
   // the tween keeps running per frame, only the DOM write is throttled,
   // and the settled value always lands exactly
@@ -379,6 +385,8 @@
   }
 </script>
 
+<svelte:window onpointerdown={onWindowPointerDown} />
+
 <div class="poster">
   <main class="page">
     <h1 class="logo">
@@ -529,7 +537,7 @@
     <div id="program-sentinel" aria-hidden="true"></div>
   </main>
 
-  <a class="field" href={g.mapUrl} aria-label="Voir la carte" draggable="false">
+  <div class="field">
     <div class="preview" aria-hidden="true">
       {#if previewLand}
         <svg
@@ -576,13 +584,47 @@
       <p class="field-count">{g.count !== null && !g.countFailed ? g.count : "—"}</p>
       <p class="field-legend">Événements</p>
     </div>
-    <span class="field-cta">
-      <span>Voir la carte</span>
-      <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
-        <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
-      </svg>
-    </span>
-  </a>
+    <div class="field-foot">
+      {#if menuOpen}
+        <nav class="field-menu" id="field-menu" aria-label="Autres pages">
+          <a href="/stats/" onclick={() => (menuOpen = false)}>
+            <span>Statistiques</span>
+            <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
+              <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+            </svg>
+          </a>
+          <a
+            href="https://github.com/leorolland/sortir.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick={() => (menuOpen = false)}
+          >
+            <span>GitHub</span>
+            <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
+              <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+            </svg>
+          </a>
+        </nav>
+      {/if}
+      <button
+        class="field-toggle"
+        aria-expanded={menuOpen}
+        aria-controls="field-menu"
+        aria-label="Autres pages"
+        onclick={() => (menuOpen = !menuOpen)}
+      >
+        <svg class="field-toggle-tri" class:open={menuOpen} aria-hidden="true" viewBox="0 96 316 320">
+          <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+        </svg>
+      </button>
+      <a class="field-cta" href={g.mapUrl} aria-label="Voir la carte" draggable="false">
+        <span>Voir la carte</span>
+        <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
+          <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+        </svg>
+      </a>
+    </div>
+  </div>
 </div>
 
 <footer class="site-footer">
@@ -1029,12 +1071,6 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    text-decoration: none;
-    transition: background-color 100ms ease;
-  }
-
-  .field:hover {
-    background: #c40510;
   }
 
   /* Strict two-color map ghost: white land polygons (Natural Earth,
@@ -1111,9 +1147,102 @@
     align-self: center;
   }
 
-  .field:hover .field-cta {
+  /* The map CTA and its carved menu toggle share one full-bleed foot: the
+     bar stretches, the toggle keeps its square, the menu unfolds from the
+     same edge */
+  .field-foot {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    margin: 0 -24px;
+  }
+
+  .field-cta {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 24px;
+    background: #fff;
+    color: #e30613;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: background-color 100ms ease, color 100ms ease;
+  }
+
+  .field-cta:hover {
     background: #111;
     color: #fff;
+  }
+
+  /* The notch: a black square cut out of the white bar, its triangle the
+     unfold invite — it spins to point back once the menu is open */
+  .field-toggle {
+    aspect-ratio: 1;
+    border: 0;
+    padding: 0;
+    background: #111;
+    color: #fff;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background-color 100ms ease;
+  }
+
+  .field-toggle:hover {
+    background: #333;
+  }
+
+  .field-toggle-tri {
+    width: 12px;
+    height: 12px;
+    transform: rotate(-90deg);
+    transition: transform 120ms ease;
+  }
+
+  .field-toggle-tri.open {
+    transform: rotate(90deg);
+  }
+
+  /* The unfolded pages menu: flush above the bar, mirroring the CTA's
+     typography; items invert like the bar does on hover */
+  .field-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    background: #fff;
+    color: #111;
+  }
+
+  .field-menu a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 24px;
+    color: #111;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: background-color 100ms ease, color 100ms ease;
+  }
+
+  .field-menu a + a {
+    border-top: 1px solid #e6e6e6;
+  }
+
+  .field-menu a:hover {
+    background: #111;
+    color: #fff;
+  }
+
+  .field-menu .field-arrow {
+    color: #e30613;
   }
 
   .field-count {
@@ -1133,21 +1262,6 @@
     text-transform: uppercase;
   }
 
-  .field-cta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin: 0 -24px;
-    padding: 18px 24px;
-    background: #fff;
-    color: #e30613;
-    font-size: 13px;
-    font-weight: 900;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    transition: background-color 100ms ease, color 100ms ease;
-  }
-
   @media (max-width: 720px) {
     .poster {
       grid-template-columns: 1fr;
@@ -1160,20 +1274,18 @@
     .field {
       /* back to a plain banner: full-bleed, no float, no stick — it is
          the map button, so it gets a visible CTA and a press state. The
-         count lives in the results title; the banner repeats nothing */
+         count lives in the results title; the banner repeats nothing.
+         Overflow shows: the carved menu unfolds below the banner */
       position: static;
       height: auto;
       margin: 0;
       order: -1;
       flex-direction: row;
-      align-items: baseline;
+      align-items: stretch;
       justify-content: space-between;
-      padding: 10px 20px;
+      padding: 0;
+      overflow: visible;
       gap: 12px;
-    }
-
-    .field:active {
-      background: #c40510;
     }
 
     .field-plate {
@@ -1184,14 +1296,19 @@
       display: none;
     }
 
+    /* the foot carries the full bleed here: CTA text and toggle square
+       share the banner row, the menu drops below it */
+    .field-foot {
+      flex: 1;
+      margin: 0;
+    }
+
     .field-cta {
       display: flex;
       align-items: baseline;
       justify-content: flex-end;
-      flex: 1;
       gap: 6px;
-      margin: 0;
-      padding: 0;
+      padding: 10px 20px 10px 14px;
       background: none;
       color: #fff;
       font-size: 12px;
@@ -1199,10 +1316,28 @@
     }
 
     /* the desktop hover inverts the CTA on a white chip; the touch banner
-       keeps it flat — the press state lives on the banner itself */
-    .field:hover .field-cta {
+       keeps it flat — the press state lives on the CTA text */
+    .field-cta:hover {
       background: none;
       color: #fff;
+    }
+
+    .field-cta:active {
+      color: #c40510;
+    }
+
+    .field-toggle {
+      min-width: 42px;
+    }
+
+    .field-menu {
+      bottom: auto;
+      top: 100%;
+    }
+
+    .field-menu a {
+      padding: 12px 20px;
+      font-size: 12px;
     }
 
     .field-arrow {
