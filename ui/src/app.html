@@ -18,10 +18,11 @@
   <link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="16x16 32x32 48x48 64x64" />
   <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
   <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <!-- Home-screen install: standalone launch, translucent status bar -->
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Home-screen install: standalone launch; the status bar stays solid
+       above the page, so no safe-area padding is needed anywhere -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="sortir.in" />
   %sveltekit.head%
 </head>
