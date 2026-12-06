@@ -476,7 +476,7 @@
           {#if group.moviesHidden > 0}
             <button type="button" class="movies-reveal" onclick={() => (moviesExpanded = true)}>
               <span class="movies-reveal-count">{group.moviesHidden}</span>
-              {group.moviesHidden === 1 ? "autre film masqué" : "autres films masqués"} — cliquer pour afficher
+              {group.moviesHidden === 1 ? "film masqué" : "films masqués"} - Afficher
             </button>
           {/if}
         {/each}
