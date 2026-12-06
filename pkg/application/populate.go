@@ -6,7 +6,10 @@ import (
 )
 
 type EventSaver interface {
-	SaveEvents(events []Event) error
+	// city labels the batch's origin (the CollectLocation being collected);
+	// empty for nationwide batches. Display data only — the /stats poster
+	// reads it from the run journal.
+	SaveEvents(events []Event, city string) error
 }
 
 // globalSaveBatchSize bounds each SaveEvents call of a nationwide collection:
@@ -33,7 +36,7 @@ func (c *populator) Populate(location CollectLocation) error {
 	}
 
 	slog.Info("Saving events", "count", len(events))
-	return c.eventSaver.SaveEvents(events)
+	return c.eventSaver.SaveEvents(events, location.City)
 }
 
 type globalPopulator struct {
@@ -57,7 +60,7 @@ func (p *globalPopulator) PopulateAll() error {
 	slog.Info("Saving nationwide events", "count", len(events))
 	for start := 0; start < len(events); start += globalSaveBatchSize {
 		end := min(start+globalSaveBatchSize, len(events))
-		if err := p.eventSaver.SaveEvents(events[start:end]); err != nil {
+		if err := p.eventSaver.SaveEvents(events[start:end], ""); err != nil {
 			return fmt.Errorf("failed to save nationwide events batch %d-%d: %w", start, end, err)
 		}
 	}

@@ -3,6 +3,8 @@ package requests
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/leorolland/sortir.in/pkg/application"
 	"github.com/pocketbase/dbx"
@@ -15,6 +17,10 @@ func PutEvents(e *core.RequestEvent) error {
 	if err := json.NewDecoder(e.Request.Body).Decode(&events); err != nil {
 		return e.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
+
+	city := sanitizeCity(e.Request.URL.Query().Get("city"))
+	written := 0
+	sources := map[string]int{}
 
 	for _, event := range events {
 		genresJSON, err := json.Marshal(event.Genres)
@@ -71,7 +77,55 @@ func PutEvents(e *core.RequestEvent) error {
 		if err != nil {
 			return e.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to update event: " + err.Error()})
 		}
+
+		written++
+		sources[sourceDomain(event.Source)]++
 	}
 
+	journalRun(e.App, city, written, sources)
+
 	return e.JSON(http.StatusOK, map[string]string{"message": "Events batch updated"})
+}
+
+// sanitizeCity keeps the run journal free of oversized or blank values: the
+// city travels as a query parameter from cmd/populate and is display data
+// only.
+func sanitizeCity(city string) string {
+	city = strings.TrimSpace(city)
+	if len(city) > 100 {
+		city = city[:100]
+	}
+	return city
+}
+
+// sourceDomain reduces a source URL to its host so the run journal groups
+// events by collector (jds.fr, openagenda.com, ...).
+func sourceDomain(raw string) string {
+	if raw == "" {
+		return "autre"
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" {
+		return raw
+	}
+	return strings.TrimPrefix(parsed.Host, "www.")
+}
+
+// journalRun appends one collect_runs row per PUT batch — the /stats
+// poster reads the last 12h of rows as "la dernière collecte". Best
+// effort: a journaling failure must never fail the event write.
+func journalRun(app core.App, city string, written int, sources map[string]int) {
+	collection, err := app.FindCollectionByNameOrId("collect_runs")
+	if err != nil {
+		app.Logger().Error("collect_runs collection missing", "error", err)
+		return
+	}
+
+	record := core.NewRecord(collection)
+	record.Set("city", city)
+	record.Set("events", written)
+	record.Set("sources", sources)
+	if err := app.Save(record); err != nil {
+		app.Logger().Error("failed to journal collection run", "error", err)
+	}
 }

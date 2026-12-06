@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 
 	"github.com/leorolland/sortir.in/pkg/application"
 )
@@ -21,13 +22,18 @@ func NewPBClient(baseURL string) *pbClient {
 	}
 }
 
-func (c *pbClient) SaveEvents(events []application.Event) error {
+func (c *pbClient) SaveEvents(events []application.Event, city string) error {
 	jsonData, err := json.Marshal(events)
 	if err != nil {
 		return fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, fmt.Sprintf("%s/api/events", c.baseURL), bytes.NewBuffer(jsonData))
+	endpoint := fmt.Sprintf("%s/api/events", c.baseURL)
+	if city != "" {
+		endpoint += "?city=" + url.QueryEscape(city)
+	}
+
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, endpoint, bytes.NewBuffer(jsonData))
 	if err != nil {
 		return fmt.Errorf("failed to create request: %w", err)
 	}

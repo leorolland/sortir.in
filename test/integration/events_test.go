@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -103,15 +104,56 @@ func TestEventsPutSuccess(t *testing.T) {
 	})
 }
 
-func putEvents(t *testing.T, events []application.Event) (*http.Response, error) {
+func putEvents(t *testing.T, events []application.Event, city ...string) (*http.Response, error) {
 	eventsJSON, err := json.Marshal(events)
 	require.NoError(t, err)
 
-	url := fmt.Sprintf("http://127.0.0.1:%d/api/events", PORT)
-	req, err := http.NewRequest("PUT", url, bytes.NewBuffer(eventsJSON))
+	endpoint := fmt.Sprintf("http://127.0.0.1:%d/api/events", PORT)
+	if len(city) > 0 && city[0] != "" {
+		endpoint += "?city=" + url.QueryEscape(city[0])
+	}
+	req, err := http.NewRequest("PUT", endpoint, bytes.NewBuffer(eventsJSON))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 
 	client := &http.Client{}
 	return client.Do(req)
+}
+
+func TestEventsPutJournalsRun(t *testing.T) {
+	t.Run("one PUT batch lands one collect_runs row", func(t *testing.T) {
+		app := setupTestPocketBase(t)
+
+		events := applicationtest.MustValidateEvents(t, []application.Event{
+			{Name: "A", Kind: "concert", Begin: time.Now().Add(24 * time.Hour), End: time.Now().Add(26 * time.Hour),
+				Loc:  application.EventLocation{Lat: 45.76, Lon: 4.83},
+				Source: "https://www.jds.fr/event/a"},
+			{Name: "B", Kind: "market", Begin: time.Now().Add(24 * time.Hour), End: time.Now().Add(30 * time.Hour),
+				Loc:  application.EventLocation{Lat: 45.76, Lon: 4.83},
+				Source: "https://www.jds.fr/event/b"},
+			{Name: "C", Kind: "theater", Begin: time.Now().Add(24 * time.Hour), End: time.Now().Add(28 * time.Hour),
+				Loc:  application.EventLocation{Lat: 45.76, Lon: 4.83},
+				Source: "https://openagenda.com/event/c"},
+		})
+
+		resp, err := putEvents(t, events, "Lyon")
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+
+		runs, err := app.FindAllRecords("collect_runs")
+		require.NoError(t, err)
+		require.Len(t, runs, 1)
+
+		run := runs[0]
+		require.Equal(t, "Lyon", run.GetString("city"))
+		require.Equal(t, float64(3), run.GetFloat("events"))
+		require.JSONEq(t, `{"jds.fr":2,"openagenda.com":1}`, run.GetString("sources"))
+
+		// The read rules are public: the /stats poster reads them unauthenticated
+		list, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/api/collections/collect_runs/records", PORT))
+		require.NoError(t, err)
+		defer list.Body.Close()
+		require.Equal(t, http.StatusOK, list.StatusCode)
+	})
 }
