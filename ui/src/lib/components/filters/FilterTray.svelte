@@ -3,7 +3,8 @@
   import { CATEGORIES } from "$lib/utils/categories";
   import { parseDayString, toDayString } from "$lib/utils/dateUtils";
   import { searchCities, type CityResult } from "$lib/utils/geocode";
-  import { kindLabel } from "$lib/utils/kinds";
+  import { kindLabel, kindPhrase } from "$lib/utils/kinds";
+  import { untrack } from "svelte";
   import { AROUND_RADIUS_KM, type FilterState } from "./filter-state.svelte";
 
   let {
@@ -11,7 +12,68 @@
     // called after a city pick — surfaces that host the tray can fold
     // themselves to reveal what the filter acts on
     onPicked,
-  }: { filters: FilterState; onPicked?: () => void } = $props();
+    // plays the quoi demo on the landing: three random phrases flash in
+    // the value slot to hint that the field is editable
+    demo = false,
+  }: { filters: FilterState; onPicked?: () => void; demo?: boolean } = $props();
+
+  // The demo is a visual fake: the real phrase stays authoritative, the
+  // results never move, and any interaction with the sheet kills it. It
+  // only runs in the browser (hydration), so the prerendered HTML keeps
+  // the default value for crawlers.
+  let demoPhrase = $state<string | null>(null);
+  let demoTimers: ReturnType<typeof setTimeout>[] = [];
+
+  function stopDemo() {
+    for (const timer of demoTimers) clearTimeout(timer);
+    demoTimers = [];
+    demoPhrase = null;
+  }
+
+  // Demo pacing: 5 flashes at 720ms, the last one holds a moment before
+  // the real phrase returns — ~4.7s in total
+  const DEMO_STEPS = 5;
+  const DEMO_STEP_MS = 720;
+  const DEMO_HOLD_MS = 1100;
+
+  $effect(() => {
+    if (!demo) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A parametrized URL (?quoi=…) is a deep link, and restored filters are
+    // a returning visit — both are past the demo's point
+    const params = new URLSearchParams(untrack(() => location.search));
+    const touched = ["quoi", "quand", "ou", "range", "date", "day", "pin", "lat", "lng", "z"].some(
+      (param) => params.has(param),
+    );
+    if (touched || !untrack(() => filters.pristine)) return;
+    // untrack: a later phrase change (a real pick) must not replay the demo
+    const current = untrack(() => filters.whatPhrase);
+    // The pool shows concrete kind choices in the exact phrase the value
+    // displays ("un concert"); category labels and the phrase already on
+    // display are excluded
+    const kindPhrases = [
+      ...new Set(CATEGORIES.flatMap((category) => category.kinds)),
+    ].map((kind) => kindPhrase(kind));
+    const pool = kindPhrases.filter((phrase) => phrase !== current);
+    const picks: string[] = [];
+    while (picks.length < DEMO_STEPS - 1 && pool.length > 0) {
+      const index = Math.floor(Math.random() * pool.length);
+      picks.push(...pool.splice(index, 1));
+    }
+    // "n'importe quoi" always closes the demo: the "everything" option is
+    // the broadest invitation before the real phrase returns
+    picks.push("n'importe quoi");
+    for (const [step, phrase] of picks.entries()) {
+      demoTimers.push(setTimeout(() => (demoPhrase = phrase), step * DEMO_STEP_MS));
+    }
+    demoTimers.push(
+      setTimeout(
+        () => (demoPhrase = null),
+        picks.length * DEMO_STEP_MS + DEMO_HOLD_MS,
+      ),
+    );
+    return () => stopDemo();
+  });
 
   const editorLabel = {
     quoi: "Je cherche",
@@ -248,15 +310,29 @@
   </div>
 {:else}
   <div class="sheet">
-    <button type="button" class="entry" onclick={() => filters.toggleEditor("quoi")}>
+    <button
+      type="button"
+      class="entry entry-quoi"
+      onpointerdown={stopDemo}
+      onfocusin={stopDemo}
+      onkeydown={stopDemo}
+      onclick={() => filters.toggleEditor("quoi")}
+    >
       <span class="rank">01</span>
       <span class="core">
         <span class="tag">Je cherche</span>
-        <span class="value">{filters.whatPhrase}</span>
+        <span class="value">{demoPhrase ?? filters.whatPhrase}</span>
       </span>
       <span class="toggle" aria-hidden="true">+</span>
     </button>
-    <button type="button" class="entry" onclick={() => filters.toggleEditor("quand")}>
+    <button
+      type="button"
+      class="entry"
+      onpointerdown={stopDemo}
+      onfocusin={stopDemo}
+      onkeydown={stopDemo}
+      onclick={() => filters.toggleEditor("quand")}
+    >
       <span class="rank">02</span>
       <span class="core">
         <span class="tag">Ça se passe</span>
@@ -264,7 +340,14 @@
       </span>
       <span class="toggle" aria-hidden="true">+</span>
     </button>
-    <button type="button" class="entry" onclick={() => filters.toggleEditor("ou")}>
+    <button
+      type="button"
+      class="entry"
+      onpointerdown={stopDemo}
+      onfocusin={stopDemo}
+      onkeydown={stopDemo}
+      onclick={() => filters.toggleEditor("ou")}
+    >
       <span class="rank">03</span>
       <span class="core">
         <span class="tag">Quelque part</span>
@@ -347,6 +430,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* The quoi value reads as a sentence fragment ("un concert",
+     "arts/événementiel") — lowercase even when the phrase comes from a
+     capitalized category label */
+  .entry-quoi .value {
+    text-transform: lowercase;
   }
 
   .toggle {

@@ -110,6 +110,21 @@ export class FilterState {
 
   selectedCategoryId = $derived(categoryForKinds(this.kinds)?.id ?? null);
 
+  // True while nothing has been touched — the state a fresh visit starts
+  // from (localStorage included). First-visit affordances may key on it.
+  pristine = $derived.by(() => {
+    const kinds = this.kinds;
+    return (
+      kinds.length === DEFAULT_KINDS.length &&
+      kinds.every((kind) => DEFAULT_KINDS.includes(kind)) &&
+      this.range === DateRange.TODAY &&
+      !this.dayMode &&
+      this.pickedDay === null &&
+      this.where.type === "france" &&
+      this.viewing === null
+    );
+  });
+
   whatPhrase = $derived.by(() => {
     const kinds = this.kinds;
     if (kinds.length === 0) return "n'importe quoi";
