@@ -53,7 +53,7 @@ func KindFromString(s string) Kind {
 		return KindBusiness
 	case "food-drinks", "gourmand":
 		return KindFoodDrinks
-	case "sports", "sport", "randonnée", "randonnées", "rando", "vélo", "velo", "yoga", "fitness", "running":
+	case "sports", "sport", "matchs", "sportifs", "course", "randonnée", "randonnées", "rando", "vélo", "velo", "yoga", "fitness", "running":
 		return KindSports
 	case "exhibitions", "expo", "exposition", "expositions", "conférence", "conférences", "conferences", "salon", "art contemporain", "history", "histoire":
 		return KindExhibitions

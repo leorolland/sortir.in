@@ -26,6 +26,10 @@ func TestKindFromStringSuccess(t *testing.T) {
 		{input: "Jazz", expected: KindConcert},
 		{input: "randonnée", expected: KindSports},
 		{input: "conte", expected: KindTheater},
+		// jds category words (matchs-sportifs-466_B, course-a-pied-382_B)
+		{input: "matchs", expected: KindSports},
+		{input: "sportifs", expected: KindSports},
+		{input: "course", expected: KindSports},
 		// allevents categories previously falling through to unknown
 		{input: "theatre", expected: KindTheater},
 		{input: "comedy", expected: KindTheater},
