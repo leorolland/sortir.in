@@ -12,7 +12,7 @@ import {
   toDayString,
 } from "$lib/utils/dateUtils";
 import { reverseGeocode, placeDisplayPhrase } from "$lib/utils/geocode";
-import { KIND_LABELS } from "$lib/utils/kinds";
+import { parseKindsParam } from "$lib/utils/kinds";
 import {
   CITY_ZOOM,
   FilterState,
@@ -133,12 +133,7 @@ export class LandingState extends FilterState {
   // home link bakes the same params); the landing additionally parses them
   // below, re-anchoring its state on every visit.
   private parseWhat(param: string | null): string[] | null {
-    if (param === null) return null;
-    if (param === "tout" || param === "") return [];
-    const category = CATEGORIES.find((candidate) => candidate.id === param);
-    if (category) return [...category.kinds];
-    const kinds = param.split(",").filter((kind) => kind in KIND_LABELS);
-    return kinds.length > 0 ? kinds : null;
+    return parseKindsParam(param, CATEGORIES);
   }
 
   private parseWhen(param: string | null) {

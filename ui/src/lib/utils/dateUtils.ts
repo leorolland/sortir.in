@@ -1,7 +1,8 @@
 export enum DateRange {
   TODAY = 'today',
   TOMORROW = 'tomorrow',
-  THIS_WEEK = 'this_week'
+  THIS_WEEK = 'this_week',
+  TWO_WEEKS = 'two_weeks'
 }
 
 export type DateWindow = {
@@ -39,6 +40,11 @@ export function getDateWindow(range: DateRange): DateWindow {
       // Until Monday 3am: the next Sunday's night belongs to the week
       const daysToSunday = 7 - now.getDay();
       return { min, max: dayAt3am(now, daysToSunday + 1) };
+    }
+    case DateRange.TWO_WEEKS: {
+      // The Go deep links' browse window: everything reachable within two
+      // weeks, far events falling back to the `date` day view instead
+      return { min, max: dayAt3am(now, 14) };
     }
   }
 }

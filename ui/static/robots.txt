@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /map/
+Disallow: /_app/
+
+Sitemap: https://sortir.in/sitemap.xml

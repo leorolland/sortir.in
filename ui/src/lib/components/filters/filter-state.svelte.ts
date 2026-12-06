@@ -93,6 +93,7 @@ export class FilterState {
     { id: DateRange.TODAY, label: getTodayRangeLabel() },
     { id: DateRange.TOMORROW, label: "Demain" },
     { id: DateRange.THIS_WEEK, label: "Cette semaine" },
+    { id: DateRange.TWO_WEEKS, label: "2 semaines" },
   ];
 
   private dayPhraseFormatter = new Intl.DateTimeFormat("fr-FR", {
@@ -257,6 +258,7 @@ export class FilterState {
   static RANGE_PARAMS: Partial<Record<DateRange, string>> = {
     [DateRange.TOMORROW]: "demain",
     [DateRange.THIS_WEEK]: "semaine",
+    [DateRange.TWO_WEEKS]: "quinzaine",
   };
 
   urlWhat(): string | null {

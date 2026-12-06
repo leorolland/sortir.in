@@ -98,12 +98,15 @@ These are decided and documented in `docs/adr/` — do not silently deviate:
 
 - **modd watches only `cmd/**/*.go`** — changes under `pkg/` do not restart the
   dev server. Kill the running `main` process; modd relaunches it.
-- **svelte-check has a baseline of 21 pre-existing errors** (svelte-maplibre
-  module resolution, `MapSidebar` props). Compare before/after your change;
-  only new errors matter.
+- **svelte-check has a baseline of 20 errors / 2 warnings in 8 files**
+  (svelte-maplibre module resolution, legacy components). Compare
+  before/after your change; only new errors matter.
 - `pb_data/` is disposable (`make clean` deletes it) and is also mutated live by
   the collectors and the expired-events cron — don't treat its contents as
   precious, and don't commit it.
+- Smoke-testing with `go run ./cmd/main.go &` then `kill %1` only kills the
+  `go run` wrapper — the child binary keeps port 8090. End every smoke with
+  `pkill -f exe/main`.
 - `ui/build` is gitignored but **required to build the Go binary** (embed).
 - Dates in `pb_data` are UTC strings; when eyeballing them, remember France is
   UTC+1/+2 depending on DST.

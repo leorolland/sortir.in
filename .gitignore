@@ -13,3 +13,4 @@ sortir
 populate
 release/
 node_modules/
+.DS_Store

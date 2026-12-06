@@ -1,4 +1,5 @@
 import type { LayoutLoad } from "./$types";
+import { browser } from "$app/environment";
 import { client } from "$lib/pocketbase";
 import { alerts } from "$lib/components/Alerts.svelte";
 
@@ -19,10 +20,16 @@ export const load: LayoutLoad = async ({ fetch }) => {
     signupAllowed: boolean;
   } = {} as any;
 
-  try {
-    config = await client.send("/api/config", { fetch, requestKey: "config" });
-  } catch (e: any) {
-    alerts.error(e.toString());
+  // The Go /api/config endpoint only exists at runtime: fetching it while
+  // prerendering the landing would fail the build with a recorded 404.
+  // Universal loads re-run in the browser on hydration, so the config is
+  // still fetched on every real visit.
+  if (browser) {
+    try {
+      config = await client.send("/api/config", { fetch, requestKey: "config" });
+    } catch (e: any) {
+      alerts.error(e.toString());
+    }
   }
   return {
     config,

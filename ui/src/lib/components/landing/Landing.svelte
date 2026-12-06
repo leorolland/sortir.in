@@ -520,6 +520,13 @@
   </a>
 </div>
 
+<footer class="site-footer">
+  <p class="footer-note">sortir.in — les événements autour de vous</p>
+  <nav class="footer-links" aria-label="Pages">
+    <a href="/villes/">Toutes les villes</a>
+  </nav>
+</footer>
+
 <style>
   /* TLD treatment (Logo Lava "subtle" rule): same size as the name, a
      lighter weight and the accent color — the suffix stays part of the
@@ -1127,5 +1134,31 @@
   .field:focus-visible {
     outline: 3px solid #111;
     outline-offset: 2px;
+  }
+  /* Landing footer: the crawlable seam between the landing and the
+     Go-rendered /villes/ hub (ADR 0013) */
+  .site-footer {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem clamp(16px, 4vw, 48px);
+    border-top: 1px solid #111;
+    background: #fff;
+    color: #111;
+  }
+
+  .footer-note {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .footer-links a {
+    font-size: 12px;
+    font-weight: 900;
+    color: #111;
+    text-decoration: none;
+    border-bottom: 2px solid #e30613;
   }
 </style>

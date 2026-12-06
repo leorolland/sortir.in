@@ -24,9 +24,12 @@
     createLabelBackgroundSVG
   } from '$lib/components/pins/svg/LabelBackground';
   import { untrack } from 'svelte';
+  import { get } from 'svelte/store';
   import { DateRange, getDateWindow, getDateWindowForDay, parseDayString, toDayString } from '$lib/utils/dateUtils';
   import { eventsStore } from '$lib/stores/events';
-  import { kindFilters } from '$lib/stores/filters';
+  import { kindFilters, DEFAULT_KINDS } from '$lib/stores/filters';
+  import { parseKindsParam } from '$lib/utils/kinds';
+  import { CATEGORIES } from '$lib/utils/categories';
   import { sheetState } from '$lib/stores/sheet';
   import { placeDisplayPhrase, reverseGeocode, type Place } from '$lib/utils/geocode';
   import { metadata } from '$lib/metadata.js';
@@ -181,6 +184,11 @@
       initialView.day ? parseDayString(initialView.day) : null
     );
     filters.hydrateWhere(new URLSearchParams(window.location.search).get('ou'));
+    // The `quoi` param (ADR 0011) carries the kind pick for deep links: the
+    // Go pages open the map with `tout` (every kind). localStorage keeps the
+    // landing handoff, the URL keeps the deep links.
+    const kinds = parseKindsParam(new URLSearchParams(window.location.search).get('quoi'), CATEGORIES);
+    if (kinds !== null) kindFilters.set(kinds);
   });
 
   // Specific-day view (URL `date` param, set by the landing guichet):
@@ -219,6 +227,18 @@
     const ou = filters.urlWhere();
     if (ou) params.set('ou', ou);
     else params.delete('ou');
+
+    // Same for the kind pick: absent = the arts default, `tout` = every kind
+    const kinds = get(kindFilters);
+    if (kinds.length === 0) params.set('quoi', 'tout');
+    else if (
+      kinds.length === DEFAULT_KINDS.length &&
+      kinds.every((kind) => DEFAULT_KINDS.includes(kind))
+    ) {
+      params.delete('quoi');
+    } else {
+      params.set('quoi', kinds.join(','));
+    }
 
     const query = params.toString();
     const url = `${window.location.pathname}${query ? `?${query}` : ''}`;

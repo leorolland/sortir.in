@@ -21,6 +21,21 @@ export function kindLabel(kind: string): string {
   return KIND_LABELS[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
+// Parses a `quoi` URL value (ADR 0011) into a kind list: `tout`/empty means
+// every kind, a category id expands to its kinds, anything else is a
+// comma-separated kind list. null = no kind pick (the arts default).
+export function parseKindsParam(
+  param: string | null,
+  categories: { id: string; kinds: string[] }[],
+): string[] | null {
+  if (param === null) return null;
+  if (param === "tout" || param === "") return [];
+  const category = categories.find((candidate) => candidate.id === param);
+  if (category) return [...category.kinds];
+  const kinds = param.split(",").filter((kind) => kind in KIND_LABELS);
+  return kinds.length > 0 ? kinds : null;
+}
+
 /**
  * Singular phrases with their article, used by the landing sentence
  * ("Je veux sortir voir un concert…"). Defaults to the plural label

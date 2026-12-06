@@ -1,36 +1,13 @@
-@use "water_extras.scss";
-
 /* Global box-sizing reset */
 *, *::before, *::after {
   box-sizing: border-box;
 }
 
-/* The app is light-only (water.css's own dark mode would leave invisible
-   text on our white pages): pin the whole color scheme, and re-pin water's
-   variables to their light values even when the OS asks for dark */
+/* The app is light-only: pin the color scheme so UA dark defaults never
+   leak onto the white paper pages */
 :root {
   --header-height: 60px;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background-body: #fff;
-    --background: #efefef;
-    --background-alt: #f7f7f7;
-    --selection: #9e9e9e;
-    --text-main: #363636;
-    --text-bright: #000;
-    --text-muted: #70777f;
-    --links: #0076d1;
-    --focus: rgba(0, 150, 191, 0.67);
-    --border: #dbdbdb;
-    --code: #000;
-    --button-base: #d0cfcf;
-    --button-hover: #9b9b9b;
-    --form-placeholder: #949494;
-    --form-text: #1d1d1d;
-  }
 }
 
 html, body {
@@ -65,6 +42,25 @@ body {
   flex-direction: column;
   width: 100%;
   max-width: 100vw;
+  color: #111;
+  background-color: #fff;
+}
+
+/* Paper base for form controls and links: the swiss components restyle
+   everything they render; this keeps the few unrouted legacy screens and
+   the error page from falling back to raw UA styling */
+button {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+a {
+  color: inherit;
 }
 
 .container {
