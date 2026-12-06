@@ -365,11 +365,45 @@ func infomaniakCardToEvent(card infomaniakCard, loc application.EventLocation, n
 		Genres: genres,
 		Begin:  card.Begin,
 		End:    end,
-		Loc:    loc,
+		Loc: application.EventLocation{
+			Lat:  loc.Lat,
+			Lon:  loc.Lon,
+			City: infomaniakCityFromPlace(card.Place),
+		},
 		Place:  card.Place,
 		Source: card.URL,
 		Img:    card.Img,
 	}, true
+}
+
+// infomaniakCityFromPlace splits the card's "Venue - City" address: the
+// fragment after the last " - " separator, validated like a city name. The
+// source also nests sub-venues ("Scènes du Grütli - Salle du haut - 2ème
+// étage - Genève"); the city is always the last fragment. When the source
+// omits the city it ends with a room instead ("Conservatoire de Musique de
+// Genève - Grande Salle"); those fragments are dropped.
+var infomaniakRoomWords = map[string]bool{
+	"amphithéâtre": true, "auditoire": true, "campus": true, "centre": true,
+	"conservatoire": true, "école": true, "ecole": true, "espace": true,
+	"grande": true, "gymnase": true, "institut": true, "maison": true,
+	"salle": true, "scène": true, "scene": true, "stade": true,
+	"université": true,
+}
+
+func infomaniakCityFromPlace(place string) string {
+	idx := strings.LastIndex(place, " - ")
+	if idx < 0 {
+		return ""
+	}
+	city := strings.TrimSpace(place[idx+3:])
+	if !cityLikeName(city) {
+		return ""
+	}
+	words := strings.Fields(strings.ToLower(city))
+	if len(words) > 0 && infomaniakRoomWords[words[0]] {
+		return ""
+	}
+	return city
 }
 
 func infomaniakCardsToEvents(cards []infomaniakCard, loc application.EventLocation, now time.Time) []application.Event {

@@ -69,7 +69,7 @@ func TestParseInfomaniakCardsEmpty(t *testing.T) {
 func TestInfomaniakCardsToEvents(t *testing.T) {
 	cards := loadInfomaniakTestCards(t, "infomaniak_cards.json")
 
-	loc := application.EventLocation{Lat: 46.520236381329596, Lon: 6.637344639748335}
+	loc := application.EventLocation{Lat: 46.520236381329596, Lon: 6.637344639748335, City: "Lausanne"}
 	now := time.Date(2026, 9, 20, 12, 0, 0, 0, time.UTC)
 	events := infomaniakCardsToEvents(cards, loc, now)
 
@@ -98,7 +98,7 @@ func TestInfomaniakCardsToEvents(t *testing.T) {
 func TestInfomaniakCardsToEventsKinds(t *testing.T) {
 	cards := loadInfomaniakTestCards(t, "infomaniak_cards_music.json")
 
-	loc := application.EventLocation{Lat: 46.53332346584648, Lon: 6.545848120003939}
+	loc := application.EventLocation{Lat: 46.53332346584648, Lon: 6.545848120003939, City: "Echandens"}
 	now := time.Date(2026, 9, 20, 12, 0, 0, 0, time.UTC)
 	events := infomaniakCardsToEvents(cards, loc, now)
 
@@ -224,4 +224,25 @@ func buildInfomaniakCard(t *testing.T, begin, end time.Time) infomaniakCard {
 		t.Fatalf("expected 1 card, got %d", len(cards))
 	}
 	return cards[0]
+}
+
+func TestInfomaniakCityFromPlace(t *testing.T) {
+	cases := []struct {
+		place string
+		want  string
+	}{
+		{"Caustic Comedy Club - Carouge", "Carouge"},
+		{"Scènes du Grütli - Salle du haut - 2ème étage - Genève", "Genève"},
+		{"Salle des Utins - Echandens", "Echandens"},
+		{"Théâtre du Léman - Grande Salle", ""},
+		{"Conservatoire de Musique de Genève - Salle Franz Liszt", ""},
+		{"Le Bikini", ""},
+		{"Venue - 75011", ""},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := infomaniakCityFromPlace(tc.place); got != tc.want {
+			t.Errorf("infomaniakCityFromPlace(%q) = %q, want %q", tc.place, got, tc.want)
+		}
+	}
 }
