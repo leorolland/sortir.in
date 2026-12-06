@@ -99,7 +99,19 @@
 {#if filters.openEditor}
   <div class="editor">
     <header class="editor-head">
-      <span class="logo-mini">sortir<span class="logo-dot">.in</span></span>
+      <button
+        type="button"
+        class="close-btn"
+        onclick={() => {
+          filters.pickedCategoryId = null;
+          filters.openEditor = null;
+        }}
+      >
+        <svg class="close-x" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+          <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        </svg>
+        Fermer
+      </button>
     </header>
 
     <p class="prompt">{editorLabel[filters.openEditor]}<span class="logo-dot">&nbsp;:</span></p>
@@ -233,17 +245,6 @@
         {/each}
       {/if}
     </div>
-
-    <button
-      type="button"
-      class="close-btn"
-      onclick={() => {
-        filters.pickedCategoryId = null;
-        filters.openEditor = null;
-      }}
-    >
-      ← Fermer
-    </button>
   </div>
 {:else}
   <div class="sheet">
@@ -375,12 +376,6 @@
     padding-bottom: 16px;
   }
 
-  .logo-mini {
-    font-size: 20px;
-    font-weight: 900;
-    letter-spacing: -0.03em;
-  }
-
   .prompt {
     margin: 40px 0 8px;
     font-size: clamp(2rem, 5.5vw, 3.2rem);
@@ -502,8 +497,9 @@
     border: none;
     border-radius: 0;
     background: none;
-    align-self: flex-start;
-    margin-top: 24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     padding: 0;
     font-family: inherit;
     font-size: 13px;
@@ -512,6 +508,11 @@
     text-transform: uppercase;
     color: #777;
     cursor: pointer;
+  }
+
+  .close-x {
+    width: 12px;
+    height: 12px;
   }
 
   .close-btn:hover {
