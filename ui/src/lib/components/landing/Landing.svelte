@@ -3,6 +3,7 @@
   import { kindFilters } from "$lib/stores/filters";
   import type { EventsResponse } from "$lib/pocketbase/generated-types";
   import { KIND_LABELS, kindLabel } from "$lib/utils/kinds";
+  import { DateRange } from "$lib/utils/dateUtils";
   import { shortPlaceTitle } from "$lib/utils/placeTitle";
   import { createLandingState } from "./landing-state.svelte";
   import { boundsFor } from "$lib/components/filters/filter-state.svelte";
@@ -121,6 +122,9 @@
   let page = 0;
   let hasMore = $state(false);
   let loading = $state(false);
+  // The empty state renders only once a search actually came back empty —
+  // never during the first load, and never in the prerendered HTML
+  let searchedOnce = $state(false);
   let resetKey = "";
 
   $effect(() => {
@@ -139,6 +143,7 @@
       page = 1;
       hasMore = more;
       loading = false;
+      searchedOnce = true;
       fillToFold();
     });
     return () => controller.abort();
@@ -197,6 +202,10 @@
   // with the full kind label; unclassified events get the dash (the CFF
   // "no service" mark)
   const showKindColumn = $derived($kindFilters.length !== 1);
+
+  // Empty-search nudge: "cette semaine" only helps when the window is not
+  // already a week wide (a picked day or "ce soir" both leave room)
+  const canRelaxRange = $derived(g.range !== DateRange.THIS_WEEK || g.dayMode);
 
   function kindMark(kind: string): string {
     return kind in KIND_LABELS ? `· ${kindLabel(kind)}` : "—";
@@ -481,6 +490,41 @@
           {/if}
         {/each}
       </section>
+    {:else if searchedOnce && !loading}
+      <section class="program" aria-label="Résultats">
+        <header class="day-head">
+          <span class="day-num" aria-hidden="true">0</span>
+          <span class="day-label">Rien à l'affiche</span>
+          <span class="day-count">0</span>
+        </header>
+        <div class="empty">
+          <p class="empty-body">
+            Aucun événement ne correspond à <strong>« {g.whatPhrase}, {g.whenPhrase}, {g.wherePhrase} »</strong>.
+          </p>
+          {#if canRelaxRange || $kindFilters.length > 0 || g.where.type !== "france"}
+            <p class="empty-hint">Élargir :</p>
+            <p class="empty-actions">
+              {#if $kindFilters.length > 0}
+                <button type="button" class="empty-chip" onclick={() => g.pickEverything()}>
+                  n'importe quoi
+                </button>
+              {/if}
+              {#if canRelaxRange}
+                <button type="button" class="empty-chip" onclick={() => g.pickRange(DateRange.THIS_WEEK)}>
+                  cette semaine
+                </button>
+              {/if}
+              {#if g.where.type !== "france"}
+                <button type="button" class="empty-chip" onclick={() => g.pickFrance()}>
+                  toute la France
+                </button>
+              {/if}
+            </p>
+          {:else}
+            <p class="empty-hint">Revenez plus tard : de nouveaux événements sont collectés chaque jour.</p>
+          {/if}
+        </div>
+      </section>
     {/if}
     <div id="program-sentinel" aria-hidden="true"></div>
   </main>
@@ -755,6 +799,62 @@
 
   .movies-reveal:hover {
     color: #111;
+  }
+
+  /* Empty search: a day group that reads zero, then the echo of the picks
+     and quiet ways to widen them — the relaxation chips underline in the
+     accent red, the only loudness an empty sheet is allowed */
+  .empty {
+    padding: 18px 0 28px;
+    border-bottom: 1px solid #e6e6e6;
+    animation: row-in 30ms cubic-bezier(0.33, 1, 0.68, 1) backwards;
+  }
+
+  .empty-body {
+    margin: 0 0 18px;
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 34em;
+  }
+
+  .empty-body strong {
+    font-weight: 700;
+  }
+
+  .empty-hint {
+    margin: 0 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #777;
+  }
+
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin: 0;
+  }
+
+  .empty-chip {
+    appearance: none;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    margin: 0;
+    padding: 0 0 2px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: #111;
+    text-decoration: underline 1.5px #e30613;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+
+  .empty-chip:hover {
+    color: #e30613;
   }
 
   .detail-media {
