@@ -28,6 +28,7 @@ are **3am cuts**, applied homogeneously:
 | Aujourd'hui | `[now → tomorrow 3am]` |
 | Demain | `[tomorrow 3am → day-after 3am]` |
 | Cette semaine | `[now → Monday 3am]` (the next Sunday's night belongs to the week) |
+| 2 semaines | `[now → day+14 3am]` (the Go deep links' browse window, ADR 0012) |
 
 "Cette semaine" ends on Monday 3am — not Sunday 23:59 — so that its window is
 nested with "Demain" and no night is ever cut in half by a range boundary.

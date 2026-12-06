@@ -35,6 +35,21 @@ func (m *MockEventRepository) EXPECT() *MockEventRepositoryMockRecorder {
 	return m.recorder
 }
 
+// ActiveEventsByCity mocks base method.
+func (m *MockEventRepository) ActiveEventsByCity(arg0 string, arg1 time.Time, arg2 int) ([]application.CityEvent, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ActiveEventsByCity", arg0, arg1, arg2)
+	ret0, _ := ret[0].([]application.CityEvent)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ActiveEventsByCity indicates an expected call of ActiveEventsByCity.
+func (mr *MockEventRepositoryMockRecorder) ActiveEventsByCity(arg0, arg1, arg2 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ActiveEventsByCity", reflect.TypeOf((*MockEventRepository)(nil).ActiveEventsByCity), arg0, arg1, arg2)
+}
+
 // ByBoundsAndDateRange mocks base method.
 func (m *MockEventRepository) ByBoundsAndDateRange(arg0 application.Bounds, arg1, arg2 time.Time) ([]application.Pin, error) {
 	m.ctrl.T.Helper()
@@ -48,4 +63,49 @@ func (m *MockEventRepository) ByBoundsAndDateRange(arg0 application.Bounds, arg1
 func (mr *MockEventRepositoryMockRecorder) ByBoundsAndDateRange(arg0, arg1, arg2 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByBoundsAndDateRange", reflect.TypeOf((*MockEventRepository)(nil).ByBoundsAndDateRange), arg0, arg1, arg2)
+}
+
+// ByID mocks base method.
+func (m *MockEventRepository) ByID(arg0 string) (application.Event, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ByID", arg0)
+	ret0, _ := ret[0].(application.Event)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ByID indicates an expected call of ByID.
+func (mr *MockEventRepositoryMockRecorder) ByID(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByID", reflect.TypeOf((*MockEventRepository)(nil).ByID), arg0)
+}
+
+// CitiesWithActiveEvents mocks base method.
+func (m *MockEventRepository) CitiesWithActiveEvents(arg0 time.Time) ([]application.CityEventCount, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CitiesWithActiveEvents", arg0)
+	ret0, _ := ret[0].([]application.CityEventCount)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CitiesWithActiveEvents indicates an expected call of CitiesWithActiveEvents.
+func (mr *MockEventRepositoryMockRecorder) CitiesWithActiveEvents(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CitiesWithActiveEvents", reflect.TypeOf((*MockEventRepository)(nil).CitiesWithActiveEvents), arg0)
+}
+
+// IDsEndingAfter mocks base method.
+func (m *MockEventRepository) IDsEndingAfter(arg0 time.Time) ([]application.EventIDEnd, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IDsEndingAfter", arg0)
+	ret0, _ := ret[0].([]application.EventIDEnd)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IDsEndingAfter indicates an expected call of IDsEndingAfter.
+func (mr *MockEventRepositoryMockRecorder) IDsEndingAfter(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IDsEndingAfter", reflect.TypeOf((*MockEventRepository)(nil).IDsEndingAfter), arg0)
 }

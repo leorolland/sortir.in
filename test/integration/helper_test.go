@@ -28,6 +28,11 @@ func setupTestPocketBase(t *testing.T) *pocketbase.PocketBase {
 	})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		// Test apps run on a temp dir with no superuser, so PocketBase's
+		// default installer would `open` a pbinstall URL in the browser
+		// once per test — disable it.
+		se.InstallerFunc = nil
+
 		se.Router.GET("/stop", func(e *core.RequestEvent) error {
 			event := new(core.TerminateEvent)
 			event.App = app

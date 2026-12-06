@@ -7,6 +7,11 @@ import (
 type EventLocation struct {
 	Lat float64 `json:"lat"`
 	Lon float64 `json:"lon"`
+	// City is the optional city name some collectors read from their
+	// source, stored in the loc JSON. SEO-only (ADR 0013): /villes/ hubs
+	// and the event page's city link. The SPA never reads it. Source-cased
+	// and never guessed; unrelated to CollectLocation.City.
+	City string `json:"city,omitempty"`
 }
 
 type Event struct {

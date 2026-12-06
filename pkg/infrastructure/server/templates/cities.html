@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{.Title}}</title>
+	<meta name="description" content="{{.Description}}">
+	<link rel="canonical" href="{{.Canonical}}">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="sortir.in">
+	<meta property="og:title" content="{{.Title}}">
+	<meta property="og:description" content="{{.Description}}">
+	<meta property="og:url" content="{{.OGURL}}">
+	<meta property="og:locale" content="fr_FR">
+	<meta property="og:image" content="{{.OGImage}}">
+	<meta name="twitter:card" content="summary_large_image">
+	<script type="application/ld+json">{{.BreadcrumbJSON}}</script>
+	<style>
+		:root { color-scheme: light; }
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		body {
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+			background: #fff;
+			color: #111;
+			line-height: 1.5;
+			min-height: 100vh;
+			display: flex;
+			flex-direction: column;
+		}
+		.site-header {
+			padding: 1.25rem 1.5rem;
+			border-bottom: 1px solid #eee;
+		}
+		.brand {
+			font-weight: 700;
+			font-size: 1.125rem;
+			letter-spacing: -0.01em;
+			color: #111;
+			text-decoration: none;
+		}
+		.brand span { color: #e30613; }
+		main {
+			flex: 1;
+			width: 100%;
+			max-width: 42rem;
+			margin: 0 auto;
+			padding: 2.5rem 1.5rem 3rem;
+		}
+		h1 {
+			font-size: 2rem;
+			line-height: 1.15;
+			letter-spacing: -0.02em;
+			margin-bottom: 1.5rem;
+		}
+		.cities { list-style: none; }
+		.cities li {
+			padding: 0.75rem 0;
+			border-top: 1px solid #eee;
+			font-size: 1.0625rem;
+		}
+		.cities a {
+			color: #111;
+			font-weight: 600;
+			text-decoration: none;
+		}
+		.cities a:hover { color: #e30613; }
+		.count { color: #666; font-size: 0.9375rem; }
+		.empty { color: #444; }
+		footer {
+			border-top: 1px solid #eee;
+			padding: 1.25rem 1.5rem;
+			font-size: 0.875rem;
+			color: #555;
+		}
+		footer a {
+			color: #e30613;
+			text-decoration: none;
+		}
+		footer a:hover { text-decoration: underline; }
+		@media (max-width: 480px) {
+			h1 { font-size: 1.625rem; }
+			main { padding: 2rem 1.25rem; }
+		}
+	</style>
+</head>
+<body>
+	<header class="site-header">
+		<a class="brand" href="/">sortir<span>.in</span></a>
+	</header>
+	<main>
+		<h1>Événements par ville</h1>
+		{{if .Cities}}
+		<ul class="cities">
+			{{range .Cities}}
+			<li><a href="{{.URL}}">{{.Name}}</a> <span class="count">— {{.Count}} événement{{if gt .Count 1}}s{{end}}</span></li>
+			{{end}}
+		</ul>
+		{{else}}
+		<p class="empty">Aucune ville avec des événements pour le moment.</p>
+		{{end}}
+	</main>
+	<footer>
+		<p><a href="/">sortir.in</a> — tous les événements autour de vous</p>
+	</footer>
+</body>
+</html>

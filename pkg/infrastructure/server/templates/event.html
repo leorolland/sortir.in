@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{.Title}}</title>
+	<meta name="description" content="{{.Description}}">
+	{{if .Expired}}<meta name="robots" content="noindex">{{end}}
+	<meta property="og:type" content="article">
+	<meta property="og:site_name" content="sortir.in">
+	<meta property="og:title" content="{{.Title}}">
+	<meta property="og:description" content="{{.Description}}">
+	<meta property="og:url" content="{{.OGURL}}">
+	<meta property="og:locale" content="fr_FR">
+	<meta property="og:image" content="{{.OGImage}}">
+	<meta name="twitter:card" content="summary_large_image">
+	<script type="application/ld+json">{{.JSONLD}}</script>
+	<script type="application/ld+json">{{.BreadcrumbJSON}}</script>
+	<style>
+		:root { color-scheme: light; }
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		body {
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+			background: #fff;
+			color: #111;
+			line-height: 1.5;
+			min-height: 100vh;
+			display: flex;
+			flex-direction: column;
+		}
+		.site-header {
+			padding: 1.25rem 1.5rem;
+			border-bottom: 1px solid #eee;
+		}
+		.brand {
+			font-weight: 700;
+			font-size: 1.125rem;
+			letter-spacing: -0.01em;
+			color: #111;
+			text-decoration: none;
+		}
+		.brand span { color: #e30613; }
+		main {
+			flex: 1;
+			width: 100%;
+			max-width: 42rem;
+			margin: 0 auto;
+			padding: 2.5rem 1.5rem 3rem;
+		}
+		.banner {
+			background: #fdecec;
+			color: #b30510;
+			border: 1px solid #f5c2c5;
+			border-radius: 8px;
+			padding: 0.75rem 1rem;
+			font-weight: 600;
+			margin-bottom: 1.5rem;
+		}
+		.kind {
+			color: #e30613;
+			font-size: 0.8125rem;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.08em;
+			margin-bottom: 0.5rem;
+		}
+		h1 {
+			font-size: 2rem;
+			line-height: 1.15;
+			letter-spacing: -0.02em;
+			overflow-wrap: break-word;
+			margin-bottom: 1rem;
+		}
+		.when { font-size: 1.0625rem; }
+		.place {
+			font-weight: 600;
+			margin-top: 1rem;
+		}
+		.address { color: #444; }
+		.price {
+			font-weight: 600;
+			margin-top: 1rem;
+		}
+		.actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.75rem;
+			margin-top: 1.75rem;
+		}
+		.map-link {
+			display: inline-block;
+			background: #e30613;
+			color: #fff;
+			text-decoration: none;
+			font-weight: 600;
+			padding: 0.75rem 1.25rem;
+			border-radius: 999px;
+		}
+		.map-link:hover { background: #c00510; }
+		.map-link.secondary {
+			background: #fff;
+			color: #e30613;
+			border: 2px solid #e30613;
+		}
+		.map-link.secondary:hover { background: #fdecec; }
+		.source {
+			display: inline-block;
+			margin-top: 1rem;
+			font-size: 0.875rem;
+			color: #666;
+		}
+		.source:hover { color: #e30613; }
+		.image {
+			display: block;
+			width: 100%;
+			margin-top: 1.5rem;
+			border-radius: 10px;
+		}
+		footer {
+			border-top: 1px solid #eee;
+			padding: 1.25rem 1.5rem;
+			font-size: 0.875rem;
+			color: #555;
+		}
+		footer a {
+			color: #e30613;
+			text-decoration: none;
+		}
+		footer a:hover { text-decoration: underline; }
+		@media (max-width: 480px) {
+			h1 { font-size: 1.625rem; }
+			main { padding: 2rem 1.25rem; }
+		}
+	</style>
+</head>
+<body>
+	<header class="site-header">
+		<a class="brand" href="/">sortir<span>.in</span></a>
+	</header>
+	<main>
+		{{if .Expired}}<p class="banner">Cet événement est terminé</p>{{end}}
+		<p class="kind">{{.KindLabel}}</p>
+		<h1>{{.Name}}</h1>
+		<p class="when">{{.When}}</p>
+		{{if .Place}}<p class="place">{{.Place}}</p>{{end}}
+		{{if .Address}}<p class="address">{{.Address}}</p>{{end}}
+		{{if .Price}}<p class="price">Prix&nbsp;: {{.Price}}</p>{{end}}
+		{{if or .MapURL .NearbyURL}}<div class="actions">
+			{{if .MapURL}}<a class="map-link" href="{{.MapURL}}">Voir sur la carte</a>{{end}}
+			{{if .NearbyURL}}<a class="map-link secondary" href="{{.NearbyURL}}">Trouver d'autres sorties à proximité</a>{{end}}
+		</div>{{end}}
+		{{if .SourceURL}}<a class="source" href="{{.SourceURL}}" target="_blank" rel="noopener">Voir la source de l'événement</a>{{end}}
+		{{if .Image}}<img class="image" src="{{.Image}}" alt="{{.Name}}">{{end}}
+	</main>
+	<footer>
+		<p><a href="/">sortir.in</a> — tous les événements autour de vous</p>
+		{{if .CityURL}}<p><a href="{{.CityURL}}">Tous les événements à {{.CityName}}</a></p>{{end}}
+	</footer>
+</body>
+</html>

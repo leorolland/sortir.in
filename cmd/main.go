@@ -7,6 +7,8 @@ import (
 
 	_ "github.com/leorolland/sortir.in/migrations"
 
+	_ "time/tzdata" // embedded tz database: Europe/Paris rendering never depends on OS tzdata
+
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
 )
