@@ -13,7 +13,7 @@
 
   type KindStat = { kind: string; label: string; count: number };
   type RunRow = { created: string; city: string; events: number; sources: Record<string, number> | null };
-  type Counted = { label: string; count: number };
+  type Counted = { label: string; count: number; href?: string };
   type Collecte = {
     when: Date;
     total: number;
@@ -115,7 +115,9 @@
           total: sum,
           cityCount: cities.size,
           cityCounts: [...cities].map(([city, count]) => ({ label: city, count })).sort((a, b) => b.count - a.count),
-          sourceCounts: [...sources].map(([source, count]) => ({ label: source, count })).sort((a, b) => b.count - a.count),
+          sourceCounts: [...sources]
+            .map(([source, count]) => ({ label: source, count, href: `https://${source}` }))
+            .sort((a, b) => b.count - a.count),
           spanMinutes: Math.round((latest.getTime() - first.getTime()) / 60_000),
           nextInHours: Math.max(0, Math.round((latest.getTime() + 12 * 3_600_000 - Date.now()) / 3_600_000)),
         };
@@ -286,7 +288,13 @@
         <div class="podium-count">{nf.format(item.count)}</div>
         <div class="podium-block" style="height: {podiumHeight(item.count, max)}px"></div>
         <div class="podium-rank">nº {String(i + 1).padStart(2, "0")}</div>
-        <div class="podium-label">{item.label}</div>
+        <div class="podium-label">
+          {#if item.href}
+            <a class="counted-link" href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>
+          {:else}
+            {item.label}
+          {/if}
+        </div>
       </div>
     {/each}
   </div>
@@ -298,7 +306,13 @@
     {#each items as item, i (item.label)}
       <div class="ranking-row">
         <span class="ranking-rank">{String(startRank + i + 1).padStart(2, "0")}</span>
-        <span class="ranking-label">{item.label}</span>
+        <span class="ranking-label">
+          {#if item.href}
+            <a class="counted-link" href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>
+          {:else}
+            {item.label}
+          {/if}
+        </span>
         <span class="ranking-bar"><span style="width: {Math.round((item.count / max) * 100)}%"></span></span>
         <span class="ranking-count">{nf.format(item.count)}</span>
       </div>
@@ -532,6 +546,19 @@
     font-weight: 700;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Source domains open their site: the link disappears into the label
+     until hover paints it in the accent red */
+  .counted-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .counted-link:hover {
+    color: #e30613;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   /* ————— factoids ————— */
