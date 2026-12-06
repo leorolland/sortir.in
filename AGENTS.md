@@ -106,7 +106,8 @@ These are decided and documented in `docs/adr/` — do not silently deviate:
   precious, and don't commit it.
 - Smoke-testing with `go run ./cmd/main.go &` then `kill %1` only kills the
   `go run` wrapper — the child binary keeps port 8090. End every smoke with
-  `pkill -f exe/main`.
+  `pkill -f 'main serve --dev'` (the `go run` child is
+  `go-build/…/main serve --dev`, not `exe/main`); modd relaunches it.
 - `ui/build` is gitignored but **required to build the Go binary** (embed).
 - Dates in `pb_data` are UTC strings; when eyeballing them, remember France is
   UTC+1/+2 depending on DST.
