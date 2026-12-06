@@ -37,7 +37,8 @@ their coordinates, but nothing exposes that grouping.
 - **Meshing**: an event page's footer links its city page when it carries
   a city; a hub links back to `/villes/` and to `/map/?pin=<lat>,<lon>`
   centered on its first event. The landing links `/villes/` from its
-  footer; the SvelteKit app stays untouched otherwise.
+  pages menu, folded out of the map CTA (amended 06.12.2026: the landing
+  footer is gone); the SvelteKit app stays untouched otherwise.
 
 ## Consequences
 

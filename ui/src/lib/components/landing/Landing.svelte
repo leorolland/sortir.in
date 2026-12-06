@@ -593,6 +593,12 @@
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
           </a>
+          <a href="/villes/" onclick={() => (menuOpen = false)}>
+            <span>Toutes les villes</span>
+            <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
+              <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
+            </svg>
+          </a>
           <a
             href="https://github.com/leorolland/sortir.in"
             target="_blank"
@@ -626,13 +632,6 @@
     </div>
   </div>
 </div>
-
-<footer class="site-footer">
-  <p class="footer-note">sortir.in — les événements autour de vous</p>
-  <nav class="footer-links" aria-label="Pages">
-    <a href="/villes/">Toutes les villes</a>
-  </nav>
-</footer>
 
 <style>
   /* TLD treatment (Logo Lava "subtle" rule): same size as the name, a
@@ -1426,31 +1425,5 @@
   .field:focus-visible {
     outline: 3px solid #111;
     outline-offset: 2px;
-  }
-  /* Landing footer: the crawlable seam between the landing and the
-     Go-rendered /villes/ hub (ADR 0013) */
-  .site-footer {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 1.25rem clamp(16px, 4vw, 48px);
-    border-top: 1px solid #111;
-    background: #fff;
-    color: #111;
-  }
-
-  .footer-note {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-  }
-
-  .footer-links a {
-    font-size: 12px;
-    font-weight: 900;
-    color: #111;
-    text-decoration: none;
-    border-bottom: 2px solid #e30613;
   }
 </style>
