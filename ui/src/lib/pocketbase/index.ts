@@ -7,18 +7,17 @@ import type {
   UnsubscribeFunc,
 } from "pocketbase";
 import { readable, type Readable, type Subscriber } from "svelte/store";
-import { browser } from "$app/environment";
-import { base } from "$app/paths";
+import { browser } from "$app/env";
 import { invalidateAll } from "$app/navigation";
 import type { TypedPocketBase } from "./generated-types";
 import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
-import { alerts } from "$lib/components/Alerts.svelte";
+import { alerts } from "#lib/components/Alerts.svelte";
 
 export const client = new PocketBase(
-  browser ? window.location.origin + base : undefined
+  browser ? window.location.origin : undefined
 ) as TypedPocketBase;
 
 export const authModel = readable<AuthModel | null>(

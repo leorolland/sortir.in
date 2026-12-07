@@ -1,7 +1,7 @@
 import type { LayoutLoad } from "./$types";
-import { browser } from "$app/environment";
-import { client } from "$lib/pocketbase";
-import { alerts } from "$lib/components/Alerts.svelte";
+import { browser } from "$app/env";
+import { client } from "#lib/pocketbase";
+import { alerts } from "#lib/components/Alerts.svelte";
 
 // turn off SSR - we're JAMstack here
 export const ssr = false;
@@ -26,7 +26,10 @@ export const load: LayoutLoad = async ({ fetch }) => {
   // still fetched on every real visit.
   if (browser) {
     try {
-      config = await client.send("/api/config", { fetch, requestKey: "config" });
+      config = await client.send("/api/config", {
+        fetch,
+        requestKey: "config",
+      });
     } catch (e: any) {
       alerts.error(e.toString());
     }

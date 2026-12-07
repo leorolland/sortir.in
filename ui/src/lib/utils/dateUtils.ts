@@ -1,8 +1,8 @@
 export enum DateRange {
-  TODAY = 'today',
-  TOMORROW = 'tomorrow',
-  THIS_WEEK = 'this_week',
-  TWO_WEEKS = 'two_weeks'
+  TODAY = "today",
+  TOMORROW = "tomorrow",
+  THIS_WEEK = "this_week",
+  TWO_WEEKS = "two_weeks",
 }
 
 export type DateWindow = {
@@ -64,8 +64,8 @@ export function getDateWindowForDay(day: Date): DateWindow {
  */
 export function toDayString(day: Date): string {
   const year = day.getFullYear();
-  const month = (day.getMonth() + 1).toString().padStart(2, '0');
-  const dayOfMonth = day.getDate().toString().padStart(2, '0');
+  const month = (day.getMonth() + 1).toString().padStart(2, "0");
+  const dayOfMonth = day.getDate().toString().padStart(2, "0");
   return `${year}-${month}-${dayOfMonth}`;
 }
 
@@ -97,7 +97,7 @@ export function parseDayString(value: string): Date | null {
  */
 export function getTodayRangeLabel(): string {
   const hour = new Date().getHours();
-  return hour >= 16 || hour < 4 ? 'Ce soir' : "Aujourd'hui";
+  return hour >= 16 || hour < 4 ? "Ce soir" : "Aujourd'hui";
 }
 
 /**
@@ -105,15 +105,15 @@ export function getTodayRangeLabel(): string {
  * ("2006-01-02 15:04:05.000Z") so that filter comparisons are exact.
  */
 export function formatDateForFilter(date: Date): string {
-  return date.toISOString().replace('T', ' ');
+  return date.toISOString().replace("T", " ");
 }
 
 /**
  * Format a time as HH:MM in French format (with 'h' separator)
  */
 function formatTimeHourMinute(date: Date): string {
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
+  const hours = date.getHours().toString().padStart(2, "0");
+  const minutes = date.getMinutes().toString().padStart(2, "0");
   return `${hours}h${minutes}`;
 }
 
@@ -134,9 +134,12 @@ function isTomorrow(date: Date): boolean {
 
 function isToday(date: Date): boolean {
   const now = new Date();
-  return date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+  return (
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear()
+  );
 }
-
 
 function formatTimeRange(beginDate: Date, endDate: Date | null): string {
   const startTime = formatTimeHourMinute(beginDate);
@@ -154,7 +157,10 @@ function formatTimeRange(beginDate: Date, endDate: Date | null): string {
  * For status: "En cours", "Terminé", or "À venir"
  * For display: "14h30 → 16h00" or "Demain 14h30 → 16h00"
  */
-export function getRelativeTimeDisplay(beginDateString: string, endDateString?: string): {
+export function getRelativeTimeDisplay(
+  beginDateString: string,
+  endDateString?: string
+): {
   status: string;
   display: string;
 } {
@@ -167,7 +173,15 @@ export function getRelativeTimeDisplay(beginDateString: string, endDateString?: 
   if (isTomorrow(beginDate)) {
     timeDisplay = `Demain ${timeDisplay}`;
   } else if (!isToday(beginDate)) {
-    const dayNames = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const dayNames = [
+      "Dimanche",
+      "Lundi",
+      "Mardi",
+      "Mercredi",
+      "Jeudi",
+      "Vendredi",
+      "Samedi",
+    ];
     const dayOfWeek = dayNames[beginDate.getDay()];
     timeDisplay = `${dayOfWeek} ${timeDisplay}`;
   }
@@ -176,16 +190,14 @@ export function getRelativeTimeDisplay(beginDateString: string, endDateString?: 
 
   if (now >= beginDate && endDate && now <= endDate) {
     status = "En cours";
-  }
-  else if (now > beginDate && (!endDate || now > endDate)) {
+  } else if (now > beginDate && (!endDate || now > endDate)) {
     status = "Terminé";
-  }
-  else {
+  } else {
     status = "À venir";
   }
 
   return {
     status,
-    display: timeDisplay
+    display: timeDisplay,
   };
 }

@@ -1,8 +1,6 @@
 <script lang="ts">
-  let {
-    size = 14,
-    thickness = 2
-  }: { size?: number; thickness?: number } = $props();
+  let { size = 14, thickness = 2 }: { size?: number; thickness?: number } =
+    $props();
 </script>
 
 <!--
@@ -28,7 +26,7 @@
 
   .cross::before,
   .cross::after {
-    content: '';
+    content: "";
     position: absolute;
     top: 50%;
     left: 50%;

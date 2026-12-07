@@ -1,4 +1,4 @@
-import { alerts } from "$lib/components/Alerts.svelte";
+import { alerts } from "#lib/components/Alerts.svelte";
 
 // wrapper to execute a pocketbase client request and generate alerts on failure
 export async function alertOnFailure(request: () => void) {

@@ -1,6 +1,4 @@
-import { base } from "$app/paths";
-
-/** @type {import('@sveltejs/kit').Reroute} */
+/** @type {import('@sveltejs/kit/hooks').Reroute} */
 export function reroute({ url }) {
   const { pathname } = url;
   const [_, coll = "", id = "", op = ""] =
@@ -9,6 +7,6 @@ export function reroute({ url }) {
   if (op === "auditlog" || op === "delete") {
     // render a different route (base route)
     // works only with some help from +layout.svelte in that path
-    return `${base}/${coll}/${id}`;
+    return `/${coll}/${id}`;
   }
 }

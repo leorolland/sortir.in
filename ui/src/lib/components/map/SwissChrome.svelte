@@ -1,8 +1,8 @@
 <script lang="ts">
-  import FilterTray from '$lib/components/filters/FilterTray.svelte';
-  import type { FilterState } from '$lib/components/filters/filter-state.svelte';
-  import type { EventsResponse } from '$lib/pocketbase/generated-types';
-  import SwissSidebar from './SwissSidebar.svelte';
+  import FilterTray from "#lib/components/filters/FilterTray.svelte";
+  import type { FilterState } from "#lib/components/filters/filter-state.svelte";
+  import type { EventsResponse } from "#lib/pocketbase/generated-types";
+  import SwissSidebar from "./SwissSidebar.svelte";
 
   let {
     filters,
@@ -27,7 +27,11 @@
   // chrome element, so picking a filter never triggers the fold.
   function handlePointerDown(event: PointerEvent) {
     if (!open) return;
-    if (chromeEl && event.target instanceof Node && !chromeEl.contains(event.target)) {
+    if (
+      chromeEl &&
+      event.target instanceof Node &&
+      !chromeEl.contains(event.target)
+    ) {
       open = false;
     }
   }
@@ -35,13 +39,14 @@
   // Escape dismisses progressively: an open editor first (FilterTray's own
   // handler), then the folded panel itself.
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && open && filters.openEditor === null) open = false;
+    if (event.key === "Escape" && open && filters.openEditor === null)
+      open = false;
   }
 
   // The bar is click-through convenience; the real control is the toggle
   // button (tab order, keyboard, aria all live there)
   function barKeydown(event: KeyboardEvent) {
-    if (event.key === 'Enter' || event.key === ' ') toggleOpen();
+    if (event.key === "Enter" || event.key === " ") toggleOpen();
   }
 </script>
 
@@ -54,7 +59,7 @@
     role="button"
     tabindex="0"
     aria-expanded={open}
-    aria-label={open ? 'Fermer les filtres' : 'Ouvrir les filtres'}
+    aria-label={open ? "Fermer les filtres" : "Ouvrir les filtres"}
     onclick={toggleOpen}
     onkeydown={barKeydown}
   >

@@ -22,8 +22,9 @@
 
   <section class="block">
     <p class="intro">
-      sortir.in agrège les événements publics autour de vous — concerts, films, marchés, expositions,
-      spectacles — et les pose sur une carte. Pas de compte, pas de fil : une affiche, un moment.
+      sortir.in agrège les événements publics autour de vous — concerts, films,
+      marchés, expositions, spectacles — et les pose sur une carte. Pas de
+      compte, pas de fil : une affiche, un moment.
     </p>
   </section>
 
@@ -35,9 +36,9 @@
         <div class="step-body">
           <h3>Collecte</h3>
           <p>
-            Deux fois par jour, huit sources publiques sont parcourues pour plus de cent villes
-            européennes — de Paris à Londres et Genève —, des billetteries locales aux données
-            ouvertes des collectivités.
+            Deux fois par jour, huit sources publiques sont parcourues pour plus
+            de cent villes européennes — de Paris à Londres et Genève —, des
+            billetteries locales aux données ouvertes des collectivités.
           </p>
         </div>
       </li>
@@ -46,8 +47,8 @@
         <div class="step-body">
           <h3>Validation</h3>
           <p>
-            Chaque événement doit être daté, géolocalisé et à venir. Les tournées de plus de quinze
-            jours et les doublons sont écartés.
+            Chaque événement doit être daté, géolocalisé et à venir. Les
+            tournées de plus de quinze jours et les doublons sont écartés.
           </p>
         </div>
       </li>
@@ -56,9 +57,10 @@
         <div class="step-body">
           <h3>Publication</h3>
           <p>
-            Les événements alimentent une API publique et s'affichent sur la carte par fenêtres — ce
-            soir, demain, cette semaine — avec des coupures à 3&nbsp;h du matin, pour que la nuit
-            appartienne au jour qui l'a commencée.
+            Les événements alimentent une API publique et s'affichent sur la
+            carte par fenêtres — ce soir, demain, cette semaine — avec des
+            coupures à 3&nbsp;h du matin, pour que la nuit appartienne au jour
+            qui l'a commencée.
           </p>
         </div>
       </li>
@@ -66,7 +68,9 @@
         <span class="step-num">04</span>
         <div class="step-body">
           <h3>Expiration</h3>
-          <p>Un événement terminé disparaît de l'affiche en moins d'une minute.</p>
+          <p>
+            Un événement terminé disparaît de l'affiche en moins d'une minute.
+          </p>
         </div>
       </li>
     </ol>
@@ -75,18 +79,75 @@
   <section class="block">
     <h2 class="section">Les sources</h2>
     <ul class="sources">
-      <li><a href="https://bobine.art" target="_blank" rel="noopener noreferrer">La Bobine Culturelle</a><span>bobine.art</span></li>
-      <li><a href="https://openagenda.com" target="_blank" rel="noopener noreferrer">OpenAgenda</a><span>openagenda.com</span></li>
-      <li><a href="https://www.jds.fr" target="_blank" rel="noopener noreferrer">JDS</a><span>jds.fr</span></li>
-      <li><a href="https://allevents.in" target="_blank" rel="noopener noreferrer">AllEvents</a><span>allevents.in</span></li>
-      <li><a href="https://data.datatourisme.fr" target="_blank" rel="noopener noreferrer">DATAtourisme</a><span>data.datatourisme.fr</span></li>
-      <li><a href="https://opendata.paris.fr" target="_blank" rel="noopener noreferrer">Que faire à Paris</a><span>opendata.paris.fr</span></li>
-      <li><a href="https://www.marches-de-france.fr" target="_blank" rel="noopener noreferrer">Marchés de France</a><span>marches-de-france.fr</span></li>
-      <li><a href="https://infomaniak.events" target="_blank" rel="noopener noreferrer">Infomaniak Events</a><span>infomaniak.events</span></li>
+      <li>
+        <a href="https://bobine.art" target="_blank" rel="noopener noreferrer">
+          La Bobine Culturelle
+        </a><span>bobine.art</span>
+      </li>
+      <li>
+        <a
+          href="https://openagenda.com"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          OpenAgenda
+        </a><span>openagenda.com</span>
+      </li>
+      <li>
+        <a href="https://www.jds.fr" target="_blank" rel="noopener noreferrer">
+          JDS
+        </a><span>jds.fr</span>
+      </li>
+      <li>
+        <a
+          href="https://allevents.in"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          AllEvents
+        </a><span>allevents.in</span>
+      </li>
+      <li>
+        <a
+          href="https://data.datatourisme.fr"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          DATAtourisme
+        </a><span>data.datatourisme.fr</span>
+      </li>
+      <li>
+        <a
+          href="https://opendata.paris.fr"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Que faire à Paris
+        </a><span>opendata.paris.fr</span>
+      </li>
+      <li>
+        <a
+          href="https://www.marches-de-france.fr"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Marchés de France
+        </a><span>marches-de-france.fr</span>
+      </li>
+      <li>
+        <a
+          href="https://infomaniak.events"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Infomaniak Events
+        </a><span>infomaniak.events</span>
+      </li>
     </ul>
     <p class="note">
-      Les données d'événements restent la propriété de leurs producteurs respectifs ; elles sont
-      réutilisées dans le cadre de leurs ouvertures publiques.
+      Les données d'événements restent la propriété de leurs producteurs
+      respectifs ; elles sont réutilisées dans le cadre de leurs ouvertures
+      publiques.
     </p>
   </section>
 
@@ -95,9 +156,10 @@
     <dl>
       <dt>Éditeur</dt>
       <dd>
-        Site édité à titre non professionnel. En application de l'article 6, III, 2° de la LCEN,
-        l'éditeur — personne physique — exerce son droit d'anonymat : son identité lui a été
-        communiquée à l'hébergeur, qui est tenu au secret professionnel.
+        Site édité à titre non professionnel. En application de l'article 6,
+        III, 2° de la LCEN, l'éditeur — personne physique — exerce son droit
+        d'anonymat : son identité lui a été communiquée à l'hébergeur, qui est
+        tenu au secret professionnel.
       </dd>
       <dt>Contact</dt>
       <dd>rolland.leo (arobase) orange.fr</dd>
@@ -105,30 +167,38 @@
       <dd>L'éditeur, dans les conditions décrites ci-dessus.</dd>
       <dt>Hébergement</dt>
       <dd>
-        Infomaniak Network SA — rue Eugène-Marziano 25, 1227 Les Acacias, Genève, Suisse<br />
+        Infomaniak Network SA — rue Eugène-Marziano 25, 1227 Les Acacias,
+        Genève, Suisse<br />
         +41 22 820 35 44 — www.infomaniak.com<br />
-        Registre du commerce de Genève : CH-660.0.059.996-1 — IDE/TVA : CHE-103.167.648<br />
-        L'hébergeur est soumis au droit suisse ; l'édition du site demeure régie par le droit
-        français.
+        Registre du commerce de Genève : CH-660.0.059.996-1 — IDE/TVA : CHE-103.167.648<br
+        />
+        L'hébergeur est soumis au droit suisse ; l'édition du site demeure régie par
+        le droit français.
       </dd>
       <dt>Données personnelles</dt>
       <dd>
-        Aucune donnée personnelle n'est collectée : pas de compte, pas de cookie, pas de mesure
-        d'audience ni de traceur. Seules vos préférences d'affichage (filtres, vue de la carte)
-        restent dans votre navigateur et ne sont jamais transmises. Pour toute demande relative à
-        vos données, écrivez à l'adresse de contact ci-dessus.
+        Aucune donnée personnelle n'est collectée : pas de compte, pas de
+        cookie, pas de mesure d'audience ni de traceur. Seules vos préférences
+        d'affichage (filtres, vue de la carte) restent dans votre navigateur et
+        ne sont jamais transmises. Pour toute demande relative à vos données,
+        écrivez à l'adresse de contact ci-dessus.
       </dd>
       <dt>Propriété intellectuelle</dt>
       <dd>
-        Le logiciel du site est open source
-        (<a href="https://github.com/leorolland/sortir.in" target="_blank" rel="noopener noreferrer">github.com/leorolland/sortir.in</a>).
-        Les données d'événements appartiennent à leurs producteurs, listés ci-dessus ; le fond de
-        carte s'appuie sur les données Natural Earth, domaine public.
+        Le logiciel du site est open source (<a
+          href="https://github.com/leorolland/sortir.in"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          github.com/leorolland/sortir.in
+        </a>). Les données d'événements appartiennent à leurs producteurs,
+        listés ci-dessus ; le fond de carte s'appuie sur les données Natural
+        Earth, domaine public.
       </dd>
       <dt>Droit applicable</dt>
       <dd>
-        Droit français, notamment la loi n° 2004-575 du 21 juin 2004 pour la confiance dans
-        l'économie numérique (LCEN).
+        Droit français, notamment la loi n° 2004-575 du 21 juin 2004 pour la
+        confiance dans l'économie numérique (LCEN).
       </dd>
     </dl>
   </section>

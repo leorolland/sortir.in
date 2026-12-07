@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { base } from "$app/paths";
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import CrossIcon from "./CrossIcon.svelte";
@@ -16,7 +15,9 @@
   let visible = $state(false);
 
   function flyParams() {
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
     return { y: 28, duration: reducedMotion ? 0 : 320, easing: cubicOut };
   }
 
@@ -24,7 +25,8 @@
   function isIosSafari(): boolean {
     const ua = navigator.userAgent;
     const ios =
-      /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+      /iPad|iPhone|iPod/.test(ua) ||
+      (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
     const thirdPartyBrowser = /CriOS|FxiOS|EdgiOS|OpiOS/.test(ua);
     const standalone =
       (navigator as { standalone?: boolean }).standalone === true ||
@@ -72,7 +74,7 @@
     aria-label="Installer l'application web"
   >
     <div class="row">
-      <img class="app-icon" src="{base}/apple-touch-icon.png" alt="" />
+      <img class="app-icon" src="/apple-touch-icon.png" alt="" />
       <div class="titles">
         <strong>sortir.in</strong>
         <span>Installer la webapp</span>
@@ -144,7 +146,7 @@
   }
 
   .install-prompt::after {
-    content: '';
+    content: "";
     position: absolute;
     bottom: -11px;
     right: 36px;

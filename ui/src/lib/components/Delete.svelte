@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { client } from "$lib/pocketbase";
-  import { alertOnFailure } from "$lib/pocketbase/ui";
+  import { client } from "#lib/pocketbase";
+  import { alertOnFailure } from "#lib/pocketbase/ui";
 
   const {
     id,

@@ -1,8 +1,7 @@
-import { base } from "$app/paths";
-import { client } from "$lib/pocketbase";
-import type { EventsResponse } from "$lib/pocketbase/generated-types";
-import { kindFilters } from "$lib/stores/filters";
-import { CATEGORIES } from "$lib/utils/categories";
+import { client } from "#lib/pocketbase";
+import type { EventsResponse } from "#lib/pocketbase/generated-types";
+import { kindFilters } from "#lib/stores/filters";
+import { CATEGORIES } from "#lib/utils/categories";
 import {
   DateRange,
   formatDateForFilter,
@@ -10,9 +9,9 @@ import {
   getDateWindowForDay,
   parseDayString,
   toDayString,
-} from "$lib/utils/dateUtils";
-import { reverseGeocode, placeDisplayPhrase } from "$lib/utils/geocode";
-import { parseKindsParam } from "$lib/utils/kinds";
+} from "#lib/utils/dateUtils";
+import { reverseGeocode, placeDisplayPhrase } from "#lib/utils/geocode";
+import { parseKindsParam } from "#lib/utils/kinds";
 import {
   CITY_ZOOM,
   FilterState,
@@ -77,7 +76,7 @@ function parisDayBounds(day: string): { start: Date; end: Date } {
       Number(parts.day),
       Number(parts.hour) % 24,
       Number(parts.minute),
-      Number(parts.second),
+      Number(parts.second)
     );
     return asUTC - guess.getTime();
   };
@@ -117,7 +116,7 @@ export class LandingState extends FilterState {
       ? "Voir la carte"
       : this.count === null
         ? "Voir les événements"
-        : `Voir ${this.count} événement${this.count > 1 ? "s" : ""}`,
+        : `Voir ${this.count} événement${this.count > 1 ? "s" : ""}`
   );
 
   mapUrl = $derived.by(() => {
@@ -133,7 +132,7 @@ export class LandingState extends FilterState {
       params.set("range", this.range);
     }
     const query = params.toString();
-    return `${base}/map/${query ? `?${query}` : ""}`;
+    return `/map/${query ? `?${query}` : ""}`;
   });
 
   private dateWindow() {
@@ -150,7 +149,8 @@ export class LandingState extends FilterState {
   // the pins' interval overlap.
   async loadProgram(afterDay: string | null, signal: AbortSignal) {
     const firstChunk = afterDay === null;
-    if (!firstChunk && (this.program === null || this.program.next_day === "")) return;
+    if (!firstChunk && (this.program === null || this.program.next_day === ""))
+      return;
     const debut = performance.now();
     try {
       const { min, max } = this.dateWindow();
@@ -164,7 +164,7 @@ export class LandingState extends FilterState {
       params.set("max_time", max.toISOString());
       if (this.kinds.length > 0) params.set("kinds", this.kinds.join(","));
       if (afterDay !== null) params.set("after_day", afterDay);
-      const response = await fetch(`${base}/api/program?${params}`, { signal });
+      const response = await fetch(`/api/program?${params}`, { signal });
       if (!response.ok) throw new Error(`program: ${response.status}`);
       const chunk = (await response.json()) as Program;
       if (signal.aborted) return;
@@ -202,12 +202,14 @@ export class LandingState extends FilterState {
     const perPage = 500;
     const items: ProgramRow[] = [];
     for (let page = 1; page <= 10; page++) {
-      const result = await client.collection("events").getList<EventsResponse>(page, perPage, {
-        filter: `${this.listFilter}&&kind='${kind}'${dayBounds}`,
-        sort: "begin,id",
-        skipTotal: true,
-        requestKey: null,
-      });
+      const result = await client
+        .collection("events")
+        .getList<EventsResponse>(page, perPage, {
+          filter: `${this.listFilter}&&kind='${kind}'${dayBounds}`,
+          sort: "begin,id",
+          skipTotal: true,
+          requestKey: null,
+        });
       items.push(...(result.items as unknown as ProgramRow[]));
       if (result.items.length < perPage) break;
     }
@@ -225,7 +227,9 @@ export class LandingState extends FilterState {
     const bounds = boundsFor(this.where);
     const kinds = this.kinds;
     const kindFilter =
-      kinds.length > 0 ? `&&(${kinds.map((kind) => `kind='${kind}'`).join("||")})` : "";
+      kinds.length > 0
+        ? `&&(${kinds.map((kind) => `kind='${kind}'`).join("||")})`
+        : "";
     return `(begin>='${formatDateForFilter(min)}'&&begin<='${formatDateForFilter(max)}'&&loc.lat>${bounds.south}&&loc.lat<${bounds.north}&&loc.lon<${bounds.east}&&loc.lon>${bounds.west}${kindFilter})`;
   });
 
@@ -244,9 +248,9 @@ export class LandingState extends FilterState {
       this.pickedDay = parsed;
       return;
     }
-    const range = (Object.entries(FilterState.RANGE_PARAMS) as [DateRange, string][]).find(
-      ([, value]) => value === param,
-    )?.[0];
+    const range = (
+      Object.entries(FilterState.RANGE_PARAMS) as [DateRange, string][]
+    ).find(([, value]) => value === param)?.[0];
     if (range) {
       this.dayMode = false;
       this.range = range;
@@ -258,7 +262,8 @@ export class LandingState extends FilterState {
     const restored = this.whereFromParam(param);
     if (!restored) return;
     this.where = restored;
-    if (restored.type === "around") this.fillAroundLabel(restored.lat, restored.lon);
+    if (restored.type === "around")
+      this.fillAroundLabel(restored.lat, restored.lon);
   }
 
   // A coordinate hand-off from the map carries no label: geocode it in the
@@ -266,7 +271,12 @@ export class LandingState extends FilterState {
   // newer pick.
   private async fillAroundLabel(lat: number, lon: number) {
     const place = await reverseGeocode(lat, lon);
-    if (this.where.type !== "around" || this.where.lat !== lat || this.where.lon !== lon) return;
+    if (
+      this.where.type !== "around" ||
+      this.where.lat !== lat ||
+      this.where.lon !== lon
+    )
+      return;
     const phrase = placeDisplayPhrase(place, CITY_ZOOM);
     this.where = { type: "around", lat, lon, label: phrase ?? null };
   }
@@ -282,7 +292,11 @@ export class LandingState extends FilterState {
         const ou = this.urlWhere();
         if (ou !== null) params.set("ou", ou);
         const query = params.toString();
-        history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+        history.replaceState(
+          null,
+          "",
+          `${window.location.pathname}${query ? `?${query}` : ""}`
+        );
       });
     });
   }

@@ -10,3 +10,6 @@ yarn.lock
 .svelte-kit/
 build/
 node_modules/
+
+# Vendored geo data — reformatting bloats the diff and the download
+static/*.json

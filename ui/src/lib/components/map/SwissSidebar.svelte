@@ -1,15 +1,20 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
-  import type { EventsResponse } from '$lib/pocketbase/generated-types';
-  import { kindFilters } from '$lib/stores/filters';
-  import { eventsStore } from '$lib/stores/events';
-  import { getRelativeTimeDisplay } from '$lib/utils/dateUtils';
-  import { kindLabel } from '$lib/utils/kinds';
-  import { shortPlaceTitle } from '$lib/utils/placeTitle';
+  import { onDestroy, onMount } from "svelte";
+  import type { EventsResponse } from "#lib/pocketbase/generated-types";
+  import { kindFilters } from "#lib/stores/filters";
+  import { eventsStore } from "#lib/stores/events";
+  import { getRelativeTimeDisplay } from "#lib/utils/dateUtils";
+  import { kindLabel } from "#lib/utils/kinds";
+  import { shortPlaceTitle } from "#lib/utils/placeTitle";
 
-  type SidebarEvent = EventsResponse & { timeInfo: { status: string; display: string } };
+  type SidebarEvent = EventsResponse & {
+    timeInfo: { status: string; display: string };
+  };
 
-  let { onEventClick, collapsed = $bindable(false) }: {
+  let {
+    onEventClick,
+    collapsed = $bindable(false),
+  }: {
     onEventClick: (event: EventsResponse) => void;
     /** Bindable: the owner (MapView) folds the panel when a pin is focused */
     collapsed: boolean;
@@ -39,18 +44,24 @@
   // a proper label and often the only thing an area has.
   const sidebarEvents = $derived(
     events
-      .map((event) => ({ ...event, timeInfo: getRelativeTimeDisplay(event.begin, event.end) }))
-      .filter((event) => event.timeInfo.status !== 'Terminé')
-      .filter((event) => event.kind !== 'unknown')
+      .map((event) => ({
+        ...event,
+        timeInfo: getRelativeTimeDisplay(event.begin, event.end),
+      }))
+      .filter((event) => event.timeInfo.status !== "Terminé")
+      .filter((event) => event.kind !== "unknown")
       .sort((a, b) => a.begin.localeCompare(b.begin))
   );
 
   // Group events by kind
   const groupedEvents = $derived(
-    sidebarEvents.reduce((acc, event) => {
-      acc[event.kind] = [...(acc[event.kind] || []), event];
-      return acc;
-    }, {} as Record<string, SidebarEvent[]>)
+    sidebarEvents.reduce(
+      (acc, event) => {
+        acc[event.kind] = [...(acc[event.kind] || []), event];
+        return acc;
+      },
+      {} as Record<string, SidebarEvent[]>
+    )
   );
 
   const kinds = $derived(Object.keys(groupedEvents));
@@ -61,7 +72,9 @@
   const visibleGroups = $derived.by(() => {
     if ($kindFilters.length === 0) return groupedEvents;
     const active = Object.fromEntries(
-      Object.entries(groupedEvents).filter(([kind]) => $kindFilters.includes(kind))
+      Object.entries(groupedEvents).filter(([kind]) =>
+        $kindFilters.includes(kind)
+      )
     );
     return Object.keys(active).length > 0 ? active : groupedEvents;
   });
@@ -73,7 +86,9 @@
   );
 
   function timeLabel(event: SidebarEvent): string {
-    return event.timeInfo.status === 'En cours' ? 'En cours' : event.timeInfo.display;
+    return event.timeInfo.status === "En cours"
+      ? "En cours"
+      : event.timeInfo.display;
   }
 
   // Collapse/expand only moves the panel itself: the map camera is left
@@ -93,7 +108,10 @@
       aria-label="Ouvrir les suggestions"
     >
       <svg class="star" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 2 L14.4 9.6 L22 12 L14.4 14.4 L12 22 L9.6 14.4 L2 12 L9.6 9.6 Z" fill="#fff" />
+        <path
+          d="M12 2 L14.4 9.6 L22 12 L14.4 14.4 L12 22 L9.6 14.4 L2 12 L9.6 9.6 Z"
+          fill="#fff"
+        />
       </svg>
     </button>
   {:else}
@@ -113,7 +131,9 @@
       <div class="list">
         {#if kinds.length > 0}
           {#if showingOtherKinds}
-            <p class="fallback-note">Aucune sortie de la catégorie ici — autres sorties&nbsp;:</p>
+            <p class="fallback-note">
+              Aucune sortie de la catégorie ici — autres sorties&nbsp;:
+            </p>
           {/if}
           {#each Object.keys(visibleGroups) as kind (kind)}
             <h3 class="kind-head">
@@ -127,13 +147,18 @@
                 class="row"
                 onclick={() => onEventClick(event)}
               >
-                <span class="row-time" class:ongoing={event.timeInfo.status === 'En cours'}>
+                <span
+                  class="row-time"
+                  class:ongoing={event.timeInfo.status === "En cours"}
+                >
                   {timeLabel(event)}
                 </span>
                 <span class="row-body">
                   <span class="row-name">{event.name}</span>
                   {#if event.place}
-                    <span class="row-place">{shortPlaceTitle(event.place)}</span>
+                    <span class="row-place">
+                      {shortPlaceTitle(event.place)}
+                    </span>
                   {/if}
                 </span>
               </button>
@@ -252,7 +277,7 @@
   }
 
   .cross::before {
-    content: '';
+    content: "";
     position: absolute;
     left: 0;
     top: 0;

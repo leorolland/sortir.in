@@ -1,21 +1,21 @@
-import { createDefaultPinSVG } from './DefaultPinSVG';
-import { createMoviePinSVG } from './MoviePinSVG';
-import { createTheaterPinSVG } from './TheaterPinSVG';
-import { createConcertPinSVG } from './ConcertPinSVG';
-import { createFestivalPinSVG } from './FestivalPinSVG';
-import { createPartyPinSVG } from './PartyPinSVG';
-import { createMarketPinSVG } from './MarketPinSVG';
-import { PIN_PIXEL_RATIO } from './PinShape';
+import { createDefaultPinSVG } from "./DefaultPinSVG";
+import { createMoviePinSVG } from "./MoviePinSVG";
+import { createTheaterPinSVG } from "./TheaterPinSVG";
+import { createConcertPinSVG } from "./ConcertPinSVG";
+import { createFestivalPinSVG } from "./FestivalPinSVG";
+import { createPartyPinSVG } from "./PartyPinSVG";
+import { createMarketPinSVG } from "./MarketPinSVG";
+import { PIN_PIXEL_RATIO } from "./PinShape";
 
 // Modern flat palette (Apple system colors), all high-contrast with white glyphs
 const PIN_COLORS = {
-  default: '#3A3A3C',
-  movie: '#FF9500',
-  concert: '#FF2D55',
-  festival: '#BF5AF2',
-  theater: '#5E5CE6',
-  party: '#0A84FF',
-  market: '#34C759'
+  default: "#3A3A3C",
+  movie: "#FF9500",
+  concert: "#FF2D55",
+  festival: "#BF5AF2",
+  theater: "#5E5CE6",
+  party: "#0A84FF",
+  market: "#34C759",
 };
 
 // Génère tous les pins SVG avec leurs couleurs respectives
@@ -26,7 +26,7 @@ export const pinSVGs = {
   festival: createFestivalPinSVG(PIN_COLORS.festival),
   theater: createTheaterPinSVG(PIN_COLORS.theater),
   party: createPartyPinSVG(PIN_COLORS.party),
-  market: createMarketPinSVG(PIN_COLORS.market)
+  market: createMarketPinSVG(PIN_COLORS.market),
 };
 
 // Exporte les fonctions de création pour une utilisation personnalisée
@@ -37,7 +37,7 @@ export {
   createConcertPinSVG,
   createFestivalPinSVG,
   createPartyPinSVG,
-  createMarketPinSVG
+  createMarketPinSVG,
 };
 
 // Exporte les couleurs pour une utilisation externe

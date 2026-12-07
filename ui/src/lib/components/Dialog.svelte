@@ -29,7 +29,7 @@
   });
 </script>
 
-{#snippet _trigger(show)}
+{#snippet _trigger(show: () => void)}
   <button onclick={show}>Open Dialog</button>
 {/snippet}
 

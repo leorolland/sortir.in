@@ -1,41 +1,67 @@
+<script module lang="ts">
+  // maplibre-gl v6 builds its worker URL dynamically, which Vite cannot
+  // resolve — register it explicitly so the worker gets emitted as an asset
+  // (svelte-maplibre README, "If you use Vite")
+  import * as maplibregl from "maplibre-gl";
+  import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+  maplibregl.setWorkerUrl(maplibreWorkerUrl);
+</script>
+
 <script lang="ts">
-  import MapLibre from 'svelte-maplibre/MapLibre.svelte';
-  import GeoJSON from 'svelte-maplibre/GeoJSON.svelte';
-  import CircleLayer from 'svelte-maplibre/CircleLayer.svelte';
-  import SymbolLayer from 'svelte-maplibre/SymbolLayer.svelte';
-  import Popup from 'svelte-maplibre/Popup.svelte';
-  import { pinsStore, type FocusedPin, type Pin } from '$lib/stores/pins';
-  import 'maplibre-gl/dist/maplibre-gl.css';
-  import type { Map as MaplibreMap, Popup as MaplibrePopup } from 'maplibre-gl';
-  import { GeolocateControl } from 'maplibre-gl';
-  import SwissChrome from '$lib/components/map/SwissChrome.svelte';
-  import { pinsToGeoJSON } from '$lib/utils/geoJsonUtils';
-  import EventPopup from '$lib/components/EventPopup.svelte';
-  import type { EventsResponse } from '$lib/pocketbase/generated-types';
-  import { theme } from '$lib/theme.svelte';
-  import { boundsFor, type FilterState } from '$lib/components/filters/filter-state.svelte';
-  import AppVersion from '$lib/components/AppVersion.svelte';
-  import { pinSVGs, PIN_PIXEL_RATIO } from '$lib/components/pins/svg';
+  import MapLibre from "svelte-maplibre/MapLibre.svelte";
+  import GeoJSON from "svelte-maplibre/GeoJSON.svelte";
+  import CircleLayer from "svelte-maplibre/CircleLayer.svelte";
+  import SymbolLayer from "svelte-maplibre/SymbolLayer.svelte";
+  import Popup from "svelte-maplibre/Popup.svelte";
+  import { pinsStore, type FocusedPin, type Pin } from "#lib/stores/pins";
+  import "maplibre-gl/dist/maplibre-gl.css";
+  import type { Map as MaplibreMap, Popup as MaplibrePopup } from "maplibre-gl";
+  import { GeolocateControl } from "maplibre-gl";
+  import SwissChrome from "#lib/components/map/SwissChrome.svelte";
+  import { pinsToGeoJSON } from "#lib/utils/geoJsonUtils";
+  import EventPopup from "#lib/components/EventPopup.svelte";
+  import type { EventsResponse } from "#lib/pocketbase/generated-types";
+  import { theme } from "#lib/theme.svelte";
+  import {
+    boundsFor,
+    type FilterState,
+  } from "#lib/components/filters/filter-state.svelte";
+  import AppVersion from "#lib/components/AppVersion.svelte";
+  import { pinSVGs, PIN_PIXEL_RATIO } from "#lib/components/pins/svg";
   import {
     LABEL_BACKGROUND_CONTENT,
     LABEL_BACKGROUND_IMAGE,
     LABEL_BACKGROUND_STRETCH,
     LABEL_BACKGROUND_STRETCH_Y,
-    createLabelBackgroundSVG
-  } from '$lib/components/pins/svg/LabelBackground';
-  import { untrack } from 'svelte';
-  import { get } from 'svelte/store';
-  import { DateRange, getDateWindow, getDateWindowForDay, parseDayString, toDayString } from '$lib/utils/dateUtils';
-  import { eventsStore } from '$lib/stores/events';
-  import { kindFilters } from '$lib/stores/filters';
-  import { parseKindsParam } from '$lib/utils/kinds';
-  import { CATEGORIES } from '$lib/utils/categories';
-  import { sheetState } from '$lib/stores/sheet';
-  import { placeDisplayPhrase, reverseGeocode, type Place } from '$lib/utils/geocode';
-  import { metadata } from '$lib/metadata.js';
-  import { parseViewState, routerState, writeViewState } from '$lib/utils/viewState';
-  import { afterNavigate, pushState, replaceState } from '$app/navigation';
-  import { base } from '$app/paths';
+    createLabelBackgroundSVG,
+  } from "#lib/components/pins/svg/LabelBackground";
+  import { untrack } from "svelte";
+  import { get } from "svelte/store";
+  import {
+    DateRange,
+    getDateWindow,
+    getDateWindowForDay,
+    parseDayString,
+    toDayString,
+  } from "#lib/utils/dateUtils";
+  import { eventsStore } from "#lib/stores/events";
+  import { kindFilters } from "#lib/stores/filters";
+  import { parseKindsParam } from "#lib/utils/kinds";
+  import { CATEGORIES } from "#lib/utils/categories";
+  import { sheetState } from "#lib/stores/sheet";
+  import {
+    placeDisplayPhrase,
+    reverseGeocode,
+    type Place,
+  } from "#lib/utils/geocode";
+  import { metadata } from "#lib/metadata.js";
+  import {
+    parseViewState,
+    routerState,
+    writeViewState,
+  } from "#lib/utils/viewState";
+  import { afterNavigate, pushState, replaceState } from "$app/navigation";
 
   // The shared filter state is created by /map's +page and passed down, so
   // the chrome components can share it with the landing pickers.
@@ -47,7 +73,9 @@
   // landing categories and the Suggestions pane (client-side, so toggling
   // them needs no refetch)
   const pins = $derived(
-    $kindFilters.length > 0 ? $pinsStore.filter((p) => $kindFilters.includes(p.kind)) : $pinsStore
+    $kindFilters.length > 0
+      ? $pinsStore.filter((p) => $kindFilters.includes(p.kind))
+      : $pinsStore
   );
   let map = $state<MaplibreMap | undefined>(undefined);
   let sidebarCollapsed = $state<boolean>(window.innerWidth < 768);
@@ -61,8 +89,8 @@
   // with small red nods to the theme color: water washes toward a pale
   // rose-grey and boundaries become threads of #e30613.
   const basemapStyle = theme.legacy
-    ? 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json'
-    : `${base}/basemaps/positron-swiss.json`;
+    ? "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
+    : "/basemaps/positron-swiss.json";
   let geoJsonData = $state(pinsToGeoJSON([]));
   let initialized = $state(false);
   let place = $state<Place>({});
@@ -70,10 +98,14 @@
 
   // Pin focused in the popup. Also drives the `pin` URL parameter, so a
   // copied URL reopens the same view (ADR 0005).
-  let selectedPin = $state<FocusedPin | null>(initialView.pin ? { loc: initialView.pin } : null);
+  let selectedPin = $state<FocusedPin | null>(
+    initialView.pin ? { loc: initialView.pin } : null
+  );
   let popupOpen = $state(false);
 
-  const eventsOnScreen = $derived(pins.reduce((sum, pin) => sum + pin.amount, 0));
+  const eventsOnScreen = $derived(
+    pins.reduce((sum, pin) => sum + pin.amount, 0)
+  );
 
   let geocodeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -81,7 +113,7 @@
 
   // Same media query as the bottom-sheet CSS in the style block
   function isTouchDevice(): boolean {
-    return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
   }
 
   // Desktop only: pans the map by exactly the amount needed to bring the
@@ -142,7 +174,7 @@
       filters.viewing = {
         lat: center.lat,
         lon: center.lng,
-        phrase: filters.viewing?.phrase ?? null
+        phrase: filters.viewing?.phrase ?? null,
       };
     } else {
       filters.viewing = null;
@@ -159,7 +191,7 @@
         filters.viewing = {
           lat: current.lat,
           lon: current.lng,
-          phrase: placeDisplayPhrase(place, zoom) || null
+          phrase: placeDisplayPhrase(place, zoom) || null,
         };
       }
     }, 500);
@@ -172,7 +204,7 @@
   // (flyTo on pin click, geolocation recentering) are ignored.
   function handleMoveStart(e: { originalEvent?: Event }) {
     if (!e.originalEvent) return;
-    sheetState.set('peek');
+    sheetState.set("peek");
   }
 
   // Hydrate the shared filter state from the URL (`range`/`date` params,
@@ -183,17 +215,22 @@
       initialView.range ?? null,
       initialView.day ? parseDayString(initialView.day) : null
     );
-    filters.hydrateWhere(new URLSearchParams(window.location.search).get('ou'));
+    filters.hydrateWhere(new URLSearchParams(window.location.search).get("ou"));
     // The `quoi` param (ADR 0011) carries the kind pick for deep links: the
     // Go pages open the map with `tout` (every kind). localStorage keeps the
     // landing handoff, the URL keeps the deep links.
-    const kinds = parseKindsParam(new URLSearchParams(window.location.search).get('quoi'), CATEGORIES);
+    const kinds = parseKindsParam(
+      new URLSearchParams(window.location.search).get("quoi"),
+      CATEGORIES
+    );
     if (kinds !== null) kindFilters.set(kinds);
   });
 
   // Specific-day view (URL `date` param, set by the landing guichet):
   // overrides filters.range while set, the window is that day 3am–3am.
-  const currentDay = $derived(filters.dayMode && filters.pickedDay ? filters.pickedDay : null);
+  const currentDay = $derived(
+    filters.dayMode && filters.pickedDay ? filters.pickedDay : null
+  );
 
   // Mirrors the current view (position, zoom, range, focused pin) into the
   // URL so it can be copied and reopened as-is (ADR 0005). replaceState keeps
@@ -205,10 +242,10 @@
   // initialized — and provides the first write.
   afterNavigate(() => {
     routerState.ready = true;
-    syncUrl('replace');
+    syncUrl("replace");
   });
 
-  function syncUrl(mode: 'replace' | 'push') {
+  function syncUrl(mode: "replace" | "push") {
     if (!map || !routerState.ready) return;
 
     const center = map.getCenter();
@@ -219,29 +256,29 @@
       range: filters.range,
       day: currentDay ? toDayString(currentDay) : null,
       // untrack: a pin focus must not re-run the caller effect (and refetch pins)
-      pin: untrack(() => selectedPin)?.loc ?? null
+      pin: untrack(() => selectedPin)?.loc ?? null,
     });
 
     // The where pick travels in the `ou` param (ADR 0011) so a refresh or a
     // copied URL restores what the tray shows, not just the map position
     const ou = filters.urlWhere();
-    if (ou) params.set('ou', ou);
-    else params.delete('ou');
+    if (ou) params.set("ou", ou);
+    else params.delete("ou");
 
     // Same for the kind pick: absent = the default (every kind)
     const kinds = get(kindFilters);
-    if (kinds.length === 0) params.delete('quoi');
-    else params.set('quoi', kinds.join(','));
+    if (kinds.length === 0) params.delete("quoi");
+    else params.set("quoi", kinds.join(","));
 
     const query = params.toString();
-    const url = `${window.location.pathname}${query ? `?${query}` : ''}`;
-    if (mode === 'push') pushState(url, {});
+    const url = `${window.location.pathname}${query ? `?${query}` : ""}`;
+    if (mode === "push") pushState(url, {});
     else replaceState(url, {});
   }
 
   function focusPin(pin: FocusedPin) {
     selectedPin = pin;
-    syncUrl('push');
+    syncUrl("push");
   }
 
   // Everything a click on a rendered pin does: focus it (opens the popup)
@@ -249,7 +286,7 @@
   // no map move: the popup opens next to the pin and handlePopupOpen pans
   // only if it overflows the viewport. Shared by the map click handler and
   // suggestion clicks (focusEvent), so the popup placement stays identical.
-  function pinClicked(loc: FocusedPin['loc'], kind?: string) {
+  function pinClicked(loc: FocusedPin["loc"], kind?: string) {
     focusPin({ loc, kind });
 
     if (!map || !isTouchDevice()) return;
@@ -260,7 +297,7 @@
       center: [loc.lon, loc.lat],
       duration: 300,
       freezeElevation: true,
-      offset: [0, -window.innerHeight * 0.3]
+      offset: [0, -window.innerHeight * 0.3],
     });
   }
 
@@ -272,7 +309,7 @@
   function clearPinSelection() {
     if (!selectedPin) return;
     selectedPin = null;
-    syncUrl('replace');
+    syncUrl("replace");
   }
 
   // Outside clicks close the popup inside svelte-maplibre, and on touch the
@@ -300,18 +337,25 @@
 
       if (map && (view.center || view.zoom !== undefined)) {
         map.jumpTo({
-          ...(view.center ? { center: [view.center.lon, view.center.lat] as [number, number] } : {}),
-          ...(view.zoom !== undefined ? { zoom: view.zoom } : {})
+          ...(view.center
+            ? { center: [view.center.lon, view.center.lat] as [number, number] }
+            : {}),
+          ...(view.zoom !== undefined ? { zoom: view.zoom } : {}),
         });
       }
 
-      filters.hydrateRange(view.range ?? DateRange.TODAY, view.day ? parseDayString(view.day) : null);
-      filters.hydrateWhere(new URLSearchParams(window.location.search).get('ou'));
+      filters.hydrateRange(
+        view.range ?? DateRange.TODAY,
+        view.day ? parseDayString(view.day) : null
+      );
+      filters.hydrateWhere(
+        new URLSearchParams(window.location.search).get("ou")
+      );
       selectedPin = view.pin ? { loc: view.pin } : null;
     };
 
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   });
 
   function loadPinImages() {
@@ -325,7 +369,7 @@
         }
       };
 
-      const blob = new Blob([svg as string], { type: 'image/svg+xml' });
+      const blob = new Blob([svg as string], { type: "image/svg+xml" });
       const url = URL.createObjectURL(blob);
       img.src = url;
     });
@@ -345,12 +389,14 @@
           pixelRatio: PIN_PIXEL_RATIO,
           stretchX: LABEL_BACKGROUND_STRETCH,
           stretchY: LABEL_BACKGROUND_STRETCH_Y,
-          content: LABEL_BACKGROUND_CONTENT
+          content: LABEL_BACKGROUND_CONTENT,
         });
       }
     };
 
-    const blob = new Blob([createLabelBackgroundSVG()], { type: 'image/svg+xml' });
+    const blob = new Blob([createLabelBackgroundSVG()], {
+      type: "image/svg+xml",
+    });
     const url = URL.createObjectURL(blob);
     img.src = url;
   }
@@ -358,10 +404,10 @@
   // The pin properties carry the authoritative location (the events filter
   // matches it exactly); the geometry mirrors it as [lon, lat]. loc may
   // arrive as a JSON string depending on how the feature was serialized.
-  function pinLocFromFeature(feature: any): FocusedPin['loc'] | undefined {
+  function pinLocFromFeature(feature: any): FocusedPin["loc"] | undefined {
     const loc = feature?.properties?.loc;
     if (!loc) return undefined;
-    if (typeof loc !== 'string') return loc;
+    if (typeof loc !== "string") return loc;
     try {
       return JSON.parse(loc);
     } catch {
@@ -373,18 +419,19 @@
   // top, so flip the z-order explicitly once both layers exist. moveLayer is
   // idempotent; guarded by the current style order.
   function orderLabelLayerUnderPins() {
-    if (!map || !map.getLayer('event_labels') || !map.getLayer('event_points')) return;
+    if (!map || !map.getLayer("event_labels") || !map.getLayer("event_points"))
+      return;
 
     const ids = (map.getStyle().layers ?? []).map((l) => l.id);
-    if (ids.indexOf('event_labels') > ids.indexOf('event_points')) {
-      map.moveLayer('event_labels', 'event_points');
+    if (ids.indexOf("event_labels") > ids.indexOf("event_points")) {
+      map.moveLayer("event_labels", "event_points");
     }
   }
 
   async function updatePins() {
     if (!map) return;
 
-    syncUrl('replace');
+    syncUrl("replace");
 
     const window = currentDay
       ? getDateWindowForDay(currentDay)
@@ -399,14 +446,13 @@
     orderLabelLayerUnderPins();
   }
 
-
   $effect(() => {
     if (!map) return;
 
-    map.on('moveend', updatePins);
-    map.on('load', loadPinImages);
-    map.on('load', orderLabelLayerUnderPins);
-    map.on('movestart', handleMoveStart);
+    map.on("moveend", updatePins);
+    map.on("load", loadPinImages);
+    map.on("load", orderLabelLayerUnderPins);
+    map.on("movestart", handleMoveStart);
 
     // MapLibre only resizes on window resize: keep the canvas in sync with
     // its container (standalone viewport settling, chrome collapse)
@@ -417,11 +463,13 @@
     const handleMapClick = (e: any) => {
       if (!map) return;
 
-      const features = map.queryRenderedFeatures(e.point, { layers: ['event_points', 'event_labels'] });
+      const features = map.queryRenderedFeatures(e.point, {
+        layers: ["event_points", "event_labels"],
+      });
 
       if (features.length > 0) {
         const feature = features[0];
-        if (feature.geometry && feature.geometry.type === 'Point') {
+        if (feature.geometry && feature.geometry.type === "Point") {
           const focusedLoc = pinLocFromFeature(feature);
 
           if (focusedLoc) {
@@ -433,30 +481,30 @@
       }
     };
 
-    map.on('click', handleMapClick);
+    map.on("click", handleMapClick);
 
     if (!initialized) {
       loadPinImages();
       map.addControl(
         new GeolocateControl({
           positionOptions: {
-            enableHighAccuracy: true
+            enableHighAccuracy: true,
           },
           trackUserLocation: true,
           showAccuracyCircle: true,
-          showUserLocation: true
+          showUserLocation: true,
         }),
-        'top-right'
+        "top-right"
       );
       initialized = true;
     }
 
     return () => {
-      map?.off('moveend', updatePins);
-      map?.off('load', loadPinImages);
-      map?.off('load', orderLabelLayerUnderPins);
-      map?.off('movestart', handleMoveStart);
-      map?.off('click', handleMapClick);
+      map?.off("moveend", updatePins);
+      map?.off("load", loadPinImages);
+      map?.off("load", orderLabelLayerUnderPins);
+      map?.off("movestart", handleMoveStart);
+      map?.off("click", handleMapClick);
       containerObserver.disconnect();
       popupResizeObserver?.disconnect();
       clearTimeout(geocodeTimer);
@@ -489,24 +537,24 @@
     map.fitBounds(
       [
         [b.west, b.south],
-        [b.east, b.north]
+        [b.east, b.north],
       ],
       {
         padding: { top: 140, bottom: 40, left: 40, right: 40 },
         duration: 800,
-        essential: true
+        essential: true,
       }
     );
   });
 
   $effect(() => {
-    const location = placeDisplayPhrase(place, zoom) || 'autour de vous';
-    const title = `${eventsOnScreen} ${eventsOnScreen === 1 ? 'sortie' : 'sorties'} ${location}`;
+    const location = placeDisplayPhrase(place, zoom) || "autour de vous";
+    const title = `${eventsOnScreen} ${eventsOnScreen === 1 ? "sortie" : "sorties"} ${location}`;
     metadata.update((m) => ({ ...m, title }));
   });
 
   let prevPinsLength = 0;
-  let prevPinsString = '';
+  let prevPinsString = "";
   let prevZoom = -1;
 
   // Two pills closer than this (screen px) would overlap: the later pin
@@ -522,7 +570,9 @@
       if (!pin.label) return pin;
 
       const p = m.project([pin.loc.lon, pin.loc.lat]);
-      if (kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < LABEL_SPACING_PX)) {
+      if (
+        kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < LABEL_SPACING_PX)
+      ) {
         // Delete the key: a `label: undefined` property would still satisfy
         // the layer's ['has', 'label'] filter and render an empty pill.
         const withoutLabel = { ...pin };
@@ -554,7 +604,7 @@
 
 <div class="map-container" class:legacy={theme.legacy}>
   {#if theme.legacy}
-    {#await import('$lib/components/legacy/LegacyChrome.svelte') then Legacy}
+    {#await import("#lib/components/legacy/LegacyChrome.svelte") then Legacy}
       <Legacy.default
         collapsed={sidebarCollapsed}
         onEventClick={focusEvent}
@@ -575,7 +625,7 @@
     zoom={initialZoom}
     class="map"
     style={basemapStyle}
-    bind:map={map}
+    bind:map
     zoomOnDoubleClick={true}
   >
     <GeoJSON
@@ -583,7 +633,7 @@
       data={geoJsonData}
       cluster={{
         radius: 60,
-        maxZoom: 13
+        maxZoom: 13,
       }}
     >
       <CircleLayer
@@ -591,44 +641,53 @@
         applyToClusters
         cursor="pointer"
         paint={{
-          'circle-color': [
-            'interpolate',
-            ['linear'],
-            ['get', 'point_count'],
-            1, 'rgba(255, 240, 50, 0.95)',
-            5, 'rgba(255, 150, 0, 0.95)',
-            15, 'rgba(255, 0, 50, 0.95)',
-            30, 'rgba(200, 0, 100, 0.95)',
-            50, 'rgba(100, 0, 150, 0.95)'
+          "circle-color": [
+            "interpolate",
+            ["linear"],
+            ["get", "point_count"],
+            1,
+            "rgba(255, 240, 50, 0.95)",
+            5,
+            "rgba(255, 150, 0, 0.95)",
+            15,
+            "rgba(255, 0, 50, 0.95)",
+            30,
+            "rgba(200, 0, 100, 0.95)",
+            50,
+            "rgba(100, 0, 150, 0.95)",
           ],
-          'circle-radius': [
-            'interpolate',
-            ['linear'],
-            ['get', 'point_count'],
-            1, 35,
-            5, 45,
-            15, 55,
-            30, 65,
-            50, 75
+          "circle-radius": [
+            "interpolate",
+            ["linear"],
+            ["get", "point_count"],
+            1,
+            35,
+            5,
+            45,
+            15,
+            55,
+            30,
+            65,
+            50,
+            75,
           ],
-          'circle-blur': 1.5,
-          'circle-opacity': 0.8,
+          "circle-blur": 1.5,
+          "circle-opacity": 0.8,
         }}
-      >
-      </CircleLayer>
+      ></CircleLayer>
 
       <SymbolLayer
         id="cluster_labels"
         interactive={false}
         applyToClusters
         layout={{
-          'text-field': ['get', 'point_count_abbreviated'],
-          'text-size': 12,
-          'text-offset': [0, 0.1],
-          'text-font': ['Open Sans Bold']
+          "text-field": ["get", "point_count_abbreviated"],
+          "text-size": 12,
+          "text-offset": [0, 0.1],
+          "text-font": ["Open Sans Bold"],
         }}
         paint={{
-          'text-color': '#222222'
+          "text-color": "#222222",
         }}
       />
 
@@ -637,23 +696,28 @@
         applyToClusters={false}
         hoverCursor="pointer"
         layout={{
-          'icon-image': [
-            'match',
-            ['get', 'kind'],
-            'movie', 'pin-movie',
-            'concert', 'pin-concert',
-            'festival', 'pin-festival',
-            'theater', 'pin-theater',
-            'party', 'pin-party',
-            'market', 'pin-market',
-            'pin-default'
+          "icon-image": [
+            "match",
+            ["get", "kind"],
+            "movie",
+            "pin-movie",
+            "concert",
+            "pin-concert",
+            "festival",
+            "pin-festival",
+            "theater",
+            "pin-theater",
+            "party",
+            "pin-party",
+            "market",
+            "pin-market",
+            "pin-default",
           ],
-          'icon-size': 1.0,
-          'icon-allow-overlap': true,
-          'icon-anchor': 'bottom'
+          "icon-size": 1.0,
+          "icon-allow-overlap": true,
+          "icon-anchor": "bottom",
         }}
-      >
-      </SymbolLayer>
+      ></SymbolLayer>
 
       <!-- Short place title on the pin: a white pill (nine-patch image)
            stretched around the text via icon-text-fit, sitting just under
@@ -665,24 +729,23 @@
         id="event_labels"
         interactive={false}
         applyToClusters={false}
-        filter={['has', 'label']}
+        filter={["has", "label"]}
         layout={{
-          'icon-image': LABEL_BACKGROUND_IMAGE,
-          'icon-text-fit': 'both',
-          'icon-text-fit-padding': [1, 3, 1, 3],
-          'text-field': ['get', 'label'],
-          'text-font': ['Open Sans Bold'],
-          'text-size': 10,
-          'text-anchor': 'top',
-          'text-offset': [0, 0.15],
-          'text-allow-overlap': true,
-          'icon-allow-overlap': true
+          "icon-image": LABEL_BACKGROUND_IMAGE,
+          "icon-text-fit": "both",
+          "icon-text-fit-padding": [1, 3, 1, 3],
+          "text-field": ["get", "label"],
+          "text-font": ["Open Sans Bold"],
+          "text-size": 10,
+          "text-anchor": "top",
+          "text-offset": [0, 0.15],
+          "text-allow-overlap": true,
+          "icon-allow-overlap": true,
         }}
         paint={{
-          'text-color': '#000000'
+          "text-color": "#000000",
         }}
-      >
-      </SymbolLayer>
+      ></SymbolLayer>
     </GeoJSON>
 
     <!-- Manual popup driven by selectedPin: opens on pin clicks (handled in
@@ -693,7 +756,9 @@
       closeButton={false}
       maxWidth="none"
       bind:open={popupOpen}
-      lngLat={selectedPin ? [selectedPin.loc.lon, selectedPin.loc.lat] : undefined}
+      lngLat={selectedPin
+        ? [selectedPin.loc.lon, selectedPin.loc.lat]
+        : undefined}
       onopen={handlePopupOpen}
       onclose={handlePopupClose}
     >
@@ -707,7 +772,6 @@
       {/snippet}
     </Popup>
   </MapLibre>
-
 </div>
 
 <style>
@@ -753,17 +817,20 @@
     border-top-color: transparent !important;
   }
 
-  .map-container.legacy :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
+  .map-container.legacy
+    :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
     border-top-color: rgb(240, 240, 245) !important;
     border-bottom-color: transparent !important;
   }
 
-  .map-container.legacy :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
+  .map-container.legacy
+    :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
     border-right-color: rgb(240, 240, 245) !important;
     border-left-color: transparent !important;
   }
 
-  .map-container.legacy :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
+  .map-container.legacy
+    :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
     border-left-color: rgb(240, 240, 245) !important;
     border-right-color: transparent !important;
   }
@@ -785,28 +852,32 @@
     z-index: 2;
   }
 
-  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
+  .map-container:not(.legacy)
+    :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
     margin-top: -6px;
     margin-bottom: 2.5px;
     border-right-color: #111 !important;
     border-bottom-color: #111 !important;
   }
 
-  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-top .maplibregl-popup-tip) {
+  .map-container:not(.legacy)
+    :global(.maplibregl-popup-anchor-top .maplibregl-popup-tip) {
     margin-bottom: -6px;
     margin-top: 2.5px;
     border-left-color: #111 !important;
     border-top-color: #111 !important;
   }
 
-  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
+  .map-container:not(.legacy)
+    :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
     margin-right: -6px;
     margin-left: 2.5px;
     border-bottom-color: #111 !important;
     border-left-color: #111 !important;
   }
 
-  .map-container:not(.legacy) :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
+  .map-container:not(.legacy)
+    :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
     margin-left: -6px;
     margin-right: 2.5px;
     border-top-color: #111 !important;
@@ -881,7 +952,7 @@
 
     /* Grabber: visual cue that the sheet can be expanded/collapsed */
     :global(.maplibregl-popup-content .floating-panel)::before {
-      content: '';
+      content: "";
       position: absolute;
       top: 6px;
       left: 50%;

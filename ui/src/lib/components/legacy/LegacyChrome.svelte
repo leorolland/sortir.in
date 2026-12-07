@@ -3,13 +3,20 @@
   // selector exactly as MapView did. Keeping them behind this component lets
   // the theme lazy-load them — and their scoped styles — only when the
   // legacy theme is active.
-  import MapSidebar from '$lib/components/MapSidebar.svelte';
-  import DateRangeSelector from '$lib/components/DateRangeSelector.svelte';
-  import type { EventsResponse } from '$lib/pocketbase/generated-types';
-  import { writable } from 'svelte/store';
-  import { DateRange } from '$lib/utils/dateUtils';
+  import MapSidebar from "#lib/components/MapSidebar.svelte";
+  import DateRangeSelector from "#lib/components/DateRangeSelector.svelte";
+  import type { EventsResponse } from "#lib/pocketbase/generated-types";
+  import { writable } from "svelte/store";
+  import { DateRange } from "#lib/utils/dateUtils";
 
-  let { collapsed, onEventClick, dateRange, day, onPickRange, onPickDay }: {
+  let {
+    collapsed,
+    onEventClick,
+    dateRange,
+    day,
+    onPickRange,
+    onPickDay,
+  }: {
     collapsed: boolean;
     onEventClick: (event: EventsResponse) => void;
     dateRange: DateRange;
@@ -27,11 +34,11 @@
   });
 </script>
 
-<MapSidebar collapsed={collapsed} onEventClick={onEventClick} />
+<MapSidebar {collapsed} {onEventClick} />
 
 <DateRangeSelector
   selectedDateRange={rangeStore}
   selectedDay={day}
-  onPickRange={onPickRange}
+  {onPickRange}
   onClearDay={() => onPickDay(null)}
 />

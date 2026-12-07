@@ -16,7 +16,9 @@
     padding: 2px 10px;
     border-radius: 20px;
     font-size: 0.75rem;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
     color: #555;
     text-decoration: none;
     background-color: rgba(240, 240, 245, 0.7);
