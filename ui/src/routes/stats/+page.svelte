@@ -139,6 +139,8 @@
 </svelte:head>
 
 <div class="kiosk">
+  <p class="back"><a href="/" data-sveltekit-reload>← retour à l'affiche</a></p>
+
   <!-- FEUILLET 1 — LE CATALOGUE -->
   <article class="sheet">
     <header class="masthead">
@@ -325,6 +327,25 @@
     min-height: 100vh;
     background: #edecea;
     padding: 40px 16px 72px;
+  }
+
+  /* Minimal way back to the poster, on the wall above the first sheet */
+  .back {
+    max-width: 794px;
+    margin: 0 auto 24px;
+  }
+
+  .back a {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #111;
+    text-decoration: none;
+  }
+
+  .back a:hover {
+    color: #e30613;
   }
 
   /* A4: 794 × 1123 px at 96dpi; min-height lets a data-heavy sheet breathe */

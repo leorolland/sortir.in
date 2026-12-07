@@ -11,7 +11,12 @@
 
 <div class="propos">
   <header class="head">
-    <p class="over">sortir.in — à propos</p>
+    <a class="logo" href="/" data-sveltekit-reload>
+      <svg class="logo-mark" viewBox="0 0 512 512" aria-hidden="true">
+        <rect width="512" height="512" fill="#e30613" />
+        <path d="M0 96 L316 256 L0 416 Z" fill="#fff" />
+      </svg>sortir<span class="logo-dot">.in</span>
+    </a>
     <h1>Le projet, les données, le droit.</h1>
   </header>
 
@@ -140,18 +145,37 @@
     color: #111;
   }
 
+  /* Masthead: the brand mark carries the 5px rule and links home — the
+     landing's own wordmark treatment, scaled under the page title */
   .head {
-    border-top: 5px solid #111;
-    padding-top: 14px;
     margin-bottom: 28px;
   }
 
-  .over {
-    margin: 0 0 10px;
-    font-size: 11px;
-    font-weight: 900;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
+  .logo {
+    display: block;
+    border-top: 5px solid #111;
+    padding-top: 14px;
+    margin: 0 0 18px;
+    font-size: clamp(1.7rem, 4vw, 2.2rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    color: #111;
+    text-decoration: none;
+  }
+
+  .logo-mark {
+    width: 0.55em;
+    height: 0.55em;
+    margin-right: 0.14em;
+  }
+
+  .logo-dot {
+    color: #e30613;
+    font-weight: 500;
+  }
+
+  .logo:hover {
     color: #e30613;
   }
 
