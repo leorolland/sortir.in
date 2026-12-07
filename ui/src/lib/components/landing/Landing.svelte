@@ -584,6 +584,8 @@
   </main>
 
   <div class="field">
+    <!-- stretched link: the whole card navigates to the map; the foot paints above it -->
+    <a class="field-link" href={g.mapUrl} data-sveltekit-reload tabindex="-1" aria-hidden="true" draggable="false"></a>
     <div class="preview" aria-hidden="true">
       {#if previewLand}
         <svg
@@ -633,14 +635,14 @@
     <div class="field-foot">
       {#if menuOpen}
         <nav class="field-menu" id="field-menu" aria-label="Autres pages">
-          <a href="/stats/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
-            <span>Statistiques</span>
+          <a href="/villes/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
+            <span>Toutes les villes</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
           </a>
-          <a href="/villes/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
-            <span>Toutes les villes</span>
+          <a href="/stats/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
+            <span>Statistiques</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
@@ -1123,6 +1125,21 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    transition: background-color 100ms ease;
+  }
+
+  /* Hovering the pages menu keeps the map card flat: the banner
+     darkening and the CTA inversion read as "open the map", not as
+     "browse the menu" */
+  .field:hover:not(:has(.field-toggle:hover, .field-menu a:hover)) {
+    background: #c40510;
+  }
+
+  /* Stretched map link: the whole card is the button again — the foot
+     paints above it, so only the empty red goes through to the map */
+  .field-link {
+    position: absolute;
+    inset: 0;
   }
 
   /* Strict two-color map ghost: white land polygons (Natural Earth,
@@ -1225,7 +1242,7 @@
     transition: background-color 100ms ease, color 100ms ease;
   }
 
-  .field-cta:hover {
+  .field:hover:not(:has(.field-toggle:hover, .field-menu a:hover)) .field-cta {
     background: #111;
     color: #fff;
   }
@@ -1281,7 +1298,6 @@
     font-weight: 900;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    transition: background-color 100ms ease, color 100ms ease;
   }
 
   .field-menu a + a {
@@ -1327,8 +1343,9 @@
       /* back to a plain banner: full-bleed, no float, no stick — it is
          the map button, so it gets a visible CTA and a press state. The
          count lives in the results title; the banner repeats nothing.
-         Overflow shows: the carved menu unfolds below the banner */
-      position: static;
+         Overflow shows: the carved menu unfolds below the banner.
+         Relative anchors the stretched map link to the banner box */
+      position: relative;
       height: auto;
       margin: 0;
       order: -1;
@@ -1338,6 +1355,10 @@
       padding: 0;
       overflow: visible;
       gap: 12px;
+    }
+
+    .field:active:not(:has(.field-toggle:active, .field-menu a:active)) {
+      background: #c40510;
     }
 
     .field-plate {
@@ -1357,7 +1378,7 @@
 
     .field-cta {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: flex-end;
       gap: 6px;
       padding: 10px 20px 10px 14px;
@@ -1368,14 +1389,12 @@
     }
 
     /* the desktop hover inverts the CTA on a white chip; the touch banner
-       keeps it flat — the press state lives on the CTA text */
-    .field-cta:hover {
+       keeps it flat — the press state lives on the banner itself. Same
+       selector as the desktop rule: its :has() guard out-specifies a
+       bare .field:hover .field-cta */
+    .field:hover:not(:has(.field-toggle:hover, .field-menu a:hover)) .field-cta {
       background: none;
       color: #fff;
-    }
-
-    .field-cta:active {
-      color: #c40510;
     }
 
     .field-toggle {
