@@ -85,7 +85,7 @@ export class LandingState extends FilterState {
       const result = await client
         .collection("events")
         .getList<EventsResponse>(page, perPage, {
-          filter: this.listFilter(),
+          filter: this.listFilter,
           sort: "begin",
           skipTotal: true,
           requestKey: null,
@@ -101,14 +101,18 @@ export class LandingState extends FilterState {
   // The list (and its count) only shows events that have not started yet:
   // ongoing ones stay visible on the map but would read as stale past-dated
   // rows here. Same window+bounds+kinds contract as before (ADR 0003).
-  private listFilter() {
+  // The filter freezes per query state — $derived re-runs only when a
+  // filter input moves, never per request: every page of a fill must page
+  // over the same set, or the advancing `begin >= now` min shifts the sort
+  // offsets between pages and drops rows at each seam
+  listFilter = $derived.by(() => {
     const { min, max } = this.dateWindow();
     const bounds = boundsFor(this.where);
     const kinds = this.kinds;
     const kindFilter =
       kinds.length > 0 ? `&&(${kinds.map((kind) => `kind='${kind}'`).join("||")})` : "";
     return `(begin>='${formatDateForFilter(min)}'&&begin<='${formatDateForFilter(max)}'&&loc.lat>${bounds.south}&&loc.lat<${bounds.north}&&loc.lon<${bounds.east}&&loc.lon>${bounds.west}${kindFilter})`;
-  }
+  });
 
   async loadCount(signal: AbortSignal) {
     const debut = performance.now();
@@ -116,7 +120,7 @@ export class LandingState extends FilterState {
       const result = await client
         .collection("events")
         .getList<EventsResponse>(1, 1, {
-          filter: this.listFilter(),
+          filter: this.listFilter,
           skipTotal: false,
           requestKey: null,
         });
