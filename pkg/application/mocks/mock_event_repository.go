@@ -50,21 +50,6 @@ func (mr *MockEventRepositoryMockRecorder) ActiveEventsByCity(arg0, arg1, arg2 i
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ActiveEventsByCity", reflect.TypeOf((*MockEventRepository)(nil).ActiveEventsByCity), arg0, arg1, arg2)
 }
 
-// ByBoundsAndBeginRange mocks base method.
-func (m *MockEventRepository) ByBoundsAndBeginRange(arg0 application.Bounds, arg1, arg2 time.Time, arg3 []application.Kind, arg4 int) ([]application.ProgramRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ByBoundsAndBeginRange", arg0, arg1, arg2, arg3, arg4)
-	ret0, _ := ret[0].([]application.ProgramRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ByBoundsAndBeginRange indicates an expected call of ByBoundsAndBeginRange.
-func (mr *MockEventRepositoryMockRecorder) ByBoundsAndBeginRange(arg0, arg1, arg2, arg3, arg4 interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByBoundsAndBeginRange", reflect.TypeOf((*MockEventRepository)(nil).ByBoundsAndBeginRange), arg0, arg1, arg2, arg3, arg4)
-}
-
 // ByBoundsAndDateRange mocks base method.
 func (m *MockEventRepository) ByBoundsAndDateRange(arg0 application.Bounds, arg1, arg2 time.Time) ([]application.Pin, error) {
 	m.ctrl.T.Helper()
@@ -95,6 +80,21 @@ func (mr *MockEventRepositoryMockRecorder) ByID(arg0 interface{}) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByID", reflect.TypeOf((*MockEventRepository)(nil).ByID), arg0)
 }
 
+// CappedByBoundsAndBeginRange mocks base method.
+func (m *MockEventRepository) CappedByBoundsAndBeginRange(arg0 application.Bounds, arg1, arg2 time.Time, arg3 []application.Kind) ([]application.CappedProgramRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CappedByBoundsAndBeginRange", arg0, arg1, arg2, arg3)
+	ret0, _ := ret[0].([]application.CappedProgramRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CappedByBoundsAndBeginRange indicates an expected call of CappedByBoundsAndBeginRange.
+func (mr *MockEventRepositoryMockRecorder) CappedByBoundsAndBeginRange(arg0, arg1, arg2, arg3 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CappedByBoundsAndBeginRange", reflect.TypeOf((*MockEventRepository)(nil).CappedByBoundsAndBeginRange), arg0, arg1, arg2, arg3)
+}
+
 // CitiesWithActiveEvents mocks base method.
 func (m *MockEventRepository) CitiesWithActiveEvents(arg0 time.Time) ([]application.CityEventCount, error) {
 	m.ctrl.T.Helper()
@@ -123,6 +123,21 @@ func (m *MockEventRepository) CountByBoundsAndBeginRange(arg0 application.Bounds
 func (mr *MockEventRepositoryMockRecorder) CountByBoundsAndBeginRange(arg0, arg1, arg2, arg3 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountByBoundsAndBeginRange", reflect.TypeOf((*MockEventRepository)(nil).CountByBoundsAndBeginRange), arg0, arg1, arg2, arg3)
+}
+
+// ExistsByBoundsAndBeginRange mocks base method.
+func (m *MockEventRepository) ExistsByBoundsAndBeginRange(arg0 application.Bounds, arg1, arg2 time.Time, arg3 []application.Kind) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ExistsByBoundsAndBeginRange", arg0, arg1, arg2, arg3)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ExistsByBoundsAndBeginRange indicates an expected call of ExistsByBoundsAndBeginRange.
+func (mr *MockEventRepositoryMockRecorder) ExistsByBoundsAndBeginRange(arg0, arg1, arg2, arg3 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExistsByBoundsAndBeginRange", reflect.TypeOf((*MockEventRepository)(nil).ExistsByBoundsAndBeginRange), arg0, arg1, arg2, arg3)
 }
 
 // IDsEndingAfter mocks base method.

@@ -173,6 +173,38 @@ func TestProgramEndpoint(t *testing.T) {
 		require.Len(t, seen, 16*10*2)
 	})
 
+	t.Run("narrows by tight bounds through the lat/lon index", func(t *testing.T) {
+		setupTestPocketBase(t)
+
+		events := applicationtest.MustValidateEvents(t, []application.Event{
+			{Name: "Paris", Kind: "concert", Begin: day, End: day.Add(2 * time.Hour),
+				Loc: application.EventLocation{Lat: 48.8566, Lon: 2.3522}, Source: "https://example.com/paris"},
+			{Name: "Lyon", Kind: "concert", Begin: day, End: day.Add(2 * time.Hour),
+				Loc: application.EventLocation{Lat: 45.76, Lon: 4.83}, Source: "https://example.com/lyon"},
+		})
+		resp, err := putEvents(t, events, "France")
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+
+		// a ~0.2° city box takes the narrow index path
+		min := now.UTC().Format("2006-01-02T15:04:05Z")
+		max := now.Add(7 * 24 * time.Hour).UTC().Format("2006-01-02T15:04:05Z")
+		url := fmt.Sprintf(
+			"http://127.0.0.1:%d/api/program?north=48.95&south=48.75&east=2.45&west=2.25&min_time=%s&max_time=%s",
+			PORT, min, max,
+		)
+		resp, err = http.Get(url)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+
+		var program application.Program
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&program))
+		require.Equal(t, 1, program.Total)
+		require.Len(t, program.Rows, 1)
+		require.Equal(t, "Paris", program.Rows[0].Name)
+	})
+
 	t.Run("filters by kinds", func(t *testing.T) {
 		setupTestPocketBase(t)
 

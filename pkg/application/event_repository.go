@@ -33,16 +33,23 @@ type EventRepository interface {
 	// ActiveEventsByCity returns up to limit events in the given city whose
 	// end is at or after now, earliest begin first.
 	ActiveEventsByCity(city string, now time.Time, limit int) ([]CityEvent, error)
-	// ByBoundsAndBeginRange returns every event beginning inside
+	// CappedByBoundsAndBeginRange returns the events beginning inside
 	// [minDate, maxDate] and the bounds, restricted to kinds when non-empty,
-	// ordered by begin then id. Unlike the pins window (which matches on
-	// end), the landing program lists events that have not started yet.
-	// limit <= 0 loads without a cap; the program chunks pass
-	// ProgramChunkQueryLimit to bound each request's memory.
-	ByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind, limit int) ([]ProgramRow, error)
+	// capped at ProgramRowsPerKindPerDay listed rows per labeled category —
+	// ProgramRowsPerUnknownPerDay for the others — earliest first, each row
+	// carrying its group's raw count. The cap applies per category within the
+	// range, so callers pass one Paris day as the range to get day-aligned
+	// capping. Unlike the pins window (which matches on end), the landing
+	// program lists events that have not started yet.
+	CappedByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind) ([]CappedProgramRow, error)
 	// CountByBoundsAndBeginRange counts the events ByBoundsAndBeginRange
 	// would return, without loading them.
 	CountByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind) (int, error)
+	// ExistsByBoundsAndBeginRange reports whether any event
+	// CappedByBoundsAndBeginRange would see exists in [minDate, maxDate] and
+	// the bounds. The indexed lookup stops at the first match, so it is the
+	// cheap "is there anything left" probe behind the chunk cursor.
+	ExistsByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind) (bool, error)
 }
 
 // EventIDEnd is a lightweight event reference carrying only the fields needed

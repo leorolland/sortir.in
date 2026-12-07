@@ -12,8 +12,8 @@ import (
 )
 
 type programFixture struct {
-	ctrl  *gomock.Controller
-	repo  *applicationmocks.MockEventRepository
+	ctrl    *gomock.Controller
+	repo    *applicationmocks.MockEventRepository
 	service application.ProgramService
 }
 
@@ -28,15 +28,6 @@ func newProgramFixture(t *testing.T) *programFixture {
 	}
 }
 
-var programTestKinds = []application.Kind{
-	application.KindConcert, application.KindTheater, application.KindMovie,
-	application.KindFestival, application.KindParty, application.KindKaraoke,
-	application.KindBusiness, application.KindFoodDrinks, application.KindSports,
-	application.KindExhibitions, application.KindHealthWellness, application.KindCircus,
-	application.KindWorkshop, application.KindFleaMarket, application.KindMarket,
-	application.KindSolidarity,
-}
-
 func programRow(id string, kind application.Kind, begin time.Time) application.ProgramRow {
 	return application.ProgramRow{
 		ID:    id,
@@ -47,6 +38,10 @@ func programRow(id string, kind application.Kind, begin time.Time) application.P
 		Loc:   application.EventLocation{Lat: 48.85, Lon: 2.35},
 		Place: "Place " + id,
 	}
+}
+
+func cappedRow(row application.ProgramRow, raw int) application.CappedProgramRow {
+	return application.CappedProgramRow{ProgramRow: row, RawCount: raw}
 }
 
 // programDay returns a UTC instant whose Paris-local date is day at some
@@ -71,223 +66,234 @@ func parisDayStart(day string) time.Time {
 	return parsed
 }
 
-func TestGetProgram(t *testing.T) {
-	window := struct{ min, max time.Time }{
-		min: time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC),
-		max: time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC),
-	}
-	bounds := application.Bounds{North: 51.5, South: 41, East: 9.8, West: -5.5}
-
-	t.Run("caps a volume kind at ten per day and reports the masked rest", func(t *testing.T) {
-		f := newProgramFixture(t)
-		var rows []application.ProgramRow
-		for i := 0; i < 12; i++ {
-			rows = append(rows, programRow(fmt.Sprintf("m%02d", i), application.KindMarket, programDay("2026-12-08", 9).Add(time.Duration(i)*10*time.Minute)))
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return(rows, nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Equal(t, 12, program.Total)
-		require.Len(t, program.Rows, 10)
-		// earliest begin first: the ten listed are the ten earliest
-		for i, row := range program.Rows {
-			require.Equal(t, fmt.Sprintf("m%02d", i), row.ID)
-		}
-		require.Equal(t, []application.ProgramHidden{
-			{Kind: application.KindMarket, Day: "2026-12-08", Count: 2},
-		}, program.Hidden)
-		require.Empty(t, program.NextDay)
-	})
-
-	t.Run("caps each day independently", func(t *testing.T) {
-		f := newProgramFixture(t)
-		day1 := programDay("2026-12-08", 9) // 10:00 Paris
-		day2 := programDay("2026-12-09", 9) // 10:00 Paris
-		rows := []application.ProgramRow{}
-		for i := 0; i < 6; i++ {
-			rows = append(rows, programRow(fmt.Sprintf("a%d", i), application.KindMarket, day1.Add(time.Duration(i)*time.Minute)))
-			rows = append(rows, programRow(fmt.Sprintf("b%d", i), application.KindMarket, day2.Add(time.Duration(i)*time.Minute)))
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return(rows, nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Equal(t, 12, program.Total)
-		require.Len(t, program.Rows, 12)
-		require.Empty(t, program.Hidden)
-	})
-
-	t.Run("buckets days by Paris local time, not UTC", func(t *testing.T) {
-		f := newProgramFixture(t)
-		// 23:30 UTC on the 7th is 00:30 on the 8th in Paris — the night
-		// market joins the 8th's group, which the ten daytime markets fill:
-		// UTC bucketing would split them into two uncapped groups.
-		rows := []application.ProgramRow{programRow("night", application.KindMarket, time.Date(2026, 12, 7, 23, 30, 0, 0, time.UTC))}
-		for i := 0; i < 10; i++ {
-			rows = append(rows, programRow(fmt.Sprintf("d%d", i), application.KindMarket, programDay("2026-12-08", 9).Add(time.Duration(i)*time.Minute)))
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return(rows, nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Len(t, program.Rows, 10) // night + the nine earliest daytime markets
-		require.Equal(t, []application.ProgramHidden{
-			{Kind: application.KindMarket, Day: "2026-12-08", Count: 1},
-		}, program.Hidden)
-	})
-
-	t.Run("caps unclassified events at thirty with a count-only mask", func(t *testing.T) {
-		f := newProgramFixture(t)
-		var rows []application.ProgramRow
-		for i := 0; i < 31; i++ {
-			rows = append(rows, programRow(fmt.Sprintf("u%02d", i), application.KindUnknown, programDay("2026-12-08", 9).Add(time.Duration(i)*time.Minute)))
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return(rows, nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Len(t, program.Rows, 30)
-		require.Equal(t, []application.ProgramHidden{
-			{Kind: application.KindUnknown, Day: "2026-12-08", Count: 1},
-		}, program.Hidden)
-	})
-
-	t.Run("sorts hidden groups by day then kind", func(t *testing.T) {
-		f := newProgramFixture(t)
-		day1 := programDay("2026-12-08", 9)
-		day2 := programDay("2026-12-09", 9)
-		rows := []application.ProgramRow{}
-		for i := 0; i < 11; i++ {
-			rows = append(rows, programRow(fmt.Sprintf("mk%d", i), application.KindMarket, day1.Add(time.Duration(i)*time.Minute)))
-			rows = append(rows, programRow(fmt.Sprintf("cn%d", i), application.KindConcert, day2.Add(time.Duration(i)*time.Minute)))
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return(rows, nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Equal(t, []application.ProgramHidden{
-			{Kind: application.KindMarket, Day: "2026-12-08", Count: 1},
-			{Kind: application.KindConcert, Day: "2026-12-09", Count: 1},
-		}, program.Hidden)
-	})
-
-	t.Run("stops after a day that reaches the chunk target and hands the next day back", func(t *testing.T) {
-		f := newProgramFixture(t)
-		// 16 labeled kinds x 12 events on each of two Paris days: day one
-		// lists 160 rows (past the 120 target), day two stays masked behind
-		// the cursor. The early stop costs one count query.
-		var rows []application.ProgramRow
-		for _, day := range []string{"2026-12-08", "2026-12-09"} {
-			for i := 0; i < 12; i++ {
-				for _, kind := range programTestKinds {
-					rows = append(rows, programRow(fmt.Sprintf("%s-%02d", day, i), kind, programDay(day, 9).Add(time.Duration(i)*time.Minute)))
-				}
-			}
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return(rows, nil)
-		f.repo.EXPECT().
-			CountByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil()).
-			Return(len(rows), nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Equal(t, len(rows), program.Total)
-		require.Len(t, program.Rows, 16*10)
-		require.Equal(t, "2026-12-08", program.Rows[0].Begin.In(programParis(t)).Format("2006-01-02"))
-		require.Len(t, program.Hidden, 16)
-		require.Equal(t, "2026-12-09", program.NextDay)
-	})
-
-	t.Run("resumes from after_day without recounting the window", func(t *testing.T) {
-		f := newProgramFixture(t)
-		var rows []application.ProgramRow
-		for i := 0; i < 12; i++ {
-			for _, kind := range programTestKinds {
-				rows = append(rows, programRow(fmt.Sprintf("d2-%02d", i), kind, programDay("2026-12-09", 9).Add(time.Duration(i)*time.Minute)))
-			}
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, parisDayStart("2026-12-09"), window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			DoAndReturn(func(_ application.Bounds, minDate time.Time, _ time.Time, _ []application.Kind, _ int) ([]application.ProgramRow, error) {
-				require.True(t, minDate.Equal(parisDayStart("2026-12-09")))
-				return rows, nil
-			})
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "2026-12-09")
-		require.NoError(t, err)
-		require.Equal(t, 0, program.Total) // chunks never recount
-		require.Len(t, program.Rows, 160)
-		require.Empty(t, program.NextDay)
-	})
-
-	t.Run("keeps pagination moving when the load limit cuts one fat day", func(t *testing.T) {
-		f := newProgramFixture(t)
-		// ProgramChunkQueryLimit unclassified events on one Paris day: the
-		// query truncates inside the single day block. The chunk returns
-		// its capped thirty and hands the following day back — a cursor
-		// must always exist while data may continue.
-		var rows []application.ProgramRow
-		for i := 0; i < application.ProgramChunkQueryLimit; i++ {
-			// seconds: 4000 of them stay inside one Paris day
-			rows = append(rows, programRow(fmt.Sprintf("fat%04d", i), application.KindUnknown, programDay("2026-12-08", 0).Add(time.Duration(i)*time.Second)))
-		}
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return(rows, nil)
-		f.repo.EXPECT().
-			CountByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil()).
-			Return(len(rows), nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Len(t, program.Rows, 30)
-		require.Equal(t, []application.ProgramHidden{
-			{Kind: application.KindUnknown, Day: "2026-12-08", Count: application.ProgramChunkQueryLimit - 30},
-		}, program.Hidden)
-		require.Equal(t, "2026-12-09", program.NextDay)
-	})
-
-	t.Run("empty window", func(t *testing.T) {
-		f := newProgramFixture(t)
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(bounds, window.min, window.max, gomock.Nil(), application.ProgramChunkQueryLimit).
-			Return([]application.ProgramRow{}, nil)
-
-		program, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.NoError(t, err)
-		require.Equal(t, 0, program.Total)
-		require.Equal(t, []application.ProgramRow{}, program.Rows)
-		require.Equal(t, []application.ProgramHidden{}, program.Hidden)
-		require.Empty(t, program.NextDay)
-	})
-
-	t.Run("propagates repository errors", func(t *testing.T) {
-		f := newProgramFixture(t)
-		f.repo.EXPECT().
-			ByBoundsAndBeginRange(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-			Return(nil, fmt.Errorf("db down"))
-
-		_, err := f.service.GetProgram(bounds, window.min, window.max, nil, "")
-		require.Error(t, err)
-	})
-}
-
 func programParis(t *testing.T) *time.Location {
 	t.Helper()
 	loc, err := time.LoadLocation("Europe/Paris")
 	require.NoError(t, err)
 	return loc
+}
+
+// fullDayRows returns the capped rows of one fat day: kindsPerDay labeled
+// kinds each capped at ten listed rows, the repository reporting twelve raw
+// events behind each group.
+func fullDayRows(day string, minuteUTC int, kinds []application.Kind, prefix string) []application.CappedProgramRow {
+	var rows []application.CappedProgramRow
+	begin := programDay(day, minuteUTC)
+	for i, kind := range kinds {
+		for j := 0; j < 10; j++ {
+			row := programRow(fmt.Sprintf("%s-%s-%02d", prefix, kind, j), kind, begin.Add(time.Duration(10*i+j)*time.Minute))
+			rows = append(rows, cappedRow(row, 12))
+		}
+	}
+	return rows
+}
+
+func TestGetProgram(t *testing.T) {
+	bounds := application.Bounds{North: 51.5, South: 41, East: 9.8, West: -5.5}
+
+	t.Run("walks Paris day by day and sums the raw counts for the total", func(t *testing.T) {
+		f := newProgramFixture(t)
+		min := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC) // 21:00 Paris
+		max := time.Date(2026, 12, 9, 2, 0, 0, 0, time.UTC)  // 03:00 Paris
+		kinds := []application.Kind{application.KindMarket}
+
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, min, parisDayStart("2026-12-08").Add(-time.Millisecond), kinds).
+			Return([]application.CappedProgramRow{
+				cappedRow(programRow("a1", application.KindMarket, time.Date(2026, 12, 7, 21, 0, 0, 0, time.UTC)), 3),
+			}, nil)
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-08"), parisDayStart("2026-12-09").Add(-time.Millisecond), kinds).
+			Return([]application.CappedProgramRow{}, nil)
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-09"), max, kinds).
+			Return([]application.CappedProgramRow{
+				cappedRow(programRow("c1", application.KindMarket, time.Date(2026, 12, 9, 1, 0, 0, 0, time.UTC)), 5),
+			}, nil)
+
+		program, err := f.service.GetProgram(bounds, min, max, kinds, "")
+		require.NoError(t, err)
+		require.Equal(t, 8, program.Total) // 3 + 0 + 5, no COUNT query
+		require.Len(t, program.Rows, 2)
+		require.Equal(t, []application.ProgramHidden{
+			{Kind: application.KindMarket, Day: "2026-12-07", Count: 2},
+			{Kind: application.KindMarket, Day: "2026-12-09", Count: 4},
+		}, program.Hidden)
+		require.Empty(t, program.NextDay)
+	})
+
+	t.Run("stops after a day that reaches the chunk target and counts the window", func(t *testing.T) {
+		f := newProgramFixture(t)
+		min := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+		max := time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC)
+
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, min, parisDayStart("2026-12-08").Add(-time.Millisecond), gomock.Nil()).
+			Return([]application.CappedProgramRow{}, nil)
+		// sixteen labeled kinds, ten listed each: 160 rows, past the 120
+		// target — day two stays behind the cursor and the total needs a
+		// COUNT query
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-08"), parisDayStart("2026-12-09").Add(-time.Millisecond), gomock.Nil()).
+			Return(fullDayRows("2026-12-08", 9, application.ProgramLabeledKinds(), "d1"), nil)
+		f.repo.EXPECT().
+			CountByBoundsAndBeginRange(bounds, min, max, gomock.Nil()).
+			Return(16*12+40, nil)
+		f.repo.EXPECT().
+			ExistsByBoundsAndBeginRange(bounds, parisDayStart("2026-12-09"), max, gomock.Nil()).
+			Return(true, nil)
+
+		program, err := f.service.GetProgram(bounds, min, max, nil, "")
+		require.NoError(t, err)
+		require.Equal(t, 16*12+40, program.Total)
+		require.Len(t, program.Rows, 16*10)
+		require.Equal(t, "2026-12-08", program.Rows[0].Begin.In(programParis(t)).Format("2006-01-02"))
+		require.Len(t, program.Hidden, 16) // twelve raw minus ten listed per kind
+		require.Equal(t, "2026-12-09", program.NextDay)
+	})
+
+	t.Run("keeps walking when the threshold is only reached on the last day", func(t *testing.T) {
+		f := newProgramFixture(t)
+		min := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+		max := time.Date(2026, 12, 9, 2, 0, 0, 0, time.UTC)
+
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, min, parisDayStart("2026-12-08").Add(-time.Millisecond), gomock.Nil()).
+			Return([]application.CappedProgramRow{}, nil)
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-08"), parisDayStart("2026-12-09").Add(-time.Millisecond), gomock.Nil()).
+			Return([]application.CappedProgramRow{
+				cappedRow(programRow("sparse", application.KindMarket, time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)), 1),
+			}, nil)
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-09"), max, gomock.Nil()).
+			Return(fullDayRows("2026-12-09", 23, application.ProgramLabeledKinds(), "d2"), nil)
+
+		program, err := f.service.GetProgram(bounds, min, max, nil, "")
+		require.NoError(t, err)
+		require.Len(t, program.Rows, 1+16*10)
+		require.Empty(t, program.NextDay)
+		require.Len(t, program.Hidden, 16) // the last day's masks, not the sparse one's
+	})
+
+	t.Run("resumes from after_day at its Paris midnight without recounting", func(t *testing.T) {
+		f := newProgramFixture(t)
+		min := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+		max := time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC)
+
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-09"), parisDayStart("2026-12-10").Add(-time.Millisecond), gomock.Nil()).
+			Return(fullDayRows("2026-12-09", 9, application.ProgramLabeledKinds(), "d2"), nil)
+		f.repo.EXPECT().
+			ExistsByBoundsAndBeginRange(bounds, parisDayStart("2026-12-10"), max, gomock.Nil()).
+			Return(true, nil)
+
+		program, err := f.service.GetProgram(bounds, min, max, nil, "2026-12-09")
+		require.NoError(t, err)
+		require.Equal(t, 0, program.Total) // chunks never recount
+		require.Len(t, program.Rows, 16*10)
+		require.Equal(t, "2026-12-10", program.NextDay)
+	})
+
+	t.Run("closes the walk when nothing follows the fat day", func(t *testing.T) {
+		f := newProgramFixture(t)
+		min := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
+		max := time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC)
+
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, min, parisDayStart("2026-12-08").Add(-time.Millisecond), gomock.Nil()).
+			Return([]application.CappedProgramRow{}, nil)
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-08"), parisDayStart("2026-12-09").Add(-time.Millisecond), gomock.Nil()).
+			Return(fullDayRows("2026-12-08", 9, application.ProgramLabeledKinds(), "only"), nil)
+		// a festival's last day: past the target, but the indexed probe
+		// finds nothing after it — no cursor, no COUNT query, the raw
+		// counts already sum to the window total
+		f.repo.EXPECT().
+			ExistsByBoundsAndBeginRange(bounds, parisDayStart("2026-12-09"), max, gomock.Nil()).
+			Return(false, nil)
+
+		program, err := f.service.GetProgram(bounds, min, max, nil, "")
+		require.NoError(t, err)
+		require.Equal(t, 16*12, program.Total)
+		require.Len(t, program.Rows, 16*10)
+		require.Empty(t, program.NextDay)
+	})
+
+	t.Run("keeps listing when sparse days stay under the chunk target", func(t *testing.T) {
+		f := newProgramFixture(t)
+		min := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC) // 21:00 Paris
+		max := time.Date(2026, 12, 9, 2, 0, 0, 0, time.UTC)
+
+		for i, day := range []string{"2026-12-07", "2026-12-08"} {
+			var rows []application.CappedProgramRow
+			for j := 0; j < 3; j++ {
+				rows = append(rows, cappedRow(
+					programRow(fmt.Sprintf("%s-%d", day, j), application.KindMarket, programDay(day, 9+10+j)),
+					3,
+				))
+			}
+			// the first day starts at the window's min, not at midnight
+			dayStart := min
+			if i > 0 {
+				dayStart = parisDayStart(day)
+			}
+			f.repo.EXPECT().
+				CappedByBoundsAndBeginRange(bounds,
+					dayStart, parisDayStart(nextDayOf(day)).Add(-time.Millisecond),
+					gomock.Nil()).
+				Return(rows, nil)
+		}
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(bounds, parisDayStart("2026-12-09"), max, gomock.Nil()).
+			Return([]application.CappedProgramRow{}, nil)
+
+		program, err := f.service.GetProgram(bounds, min, max, nil, "")
+		require.NoError(t, err)
+		require.Len(t, program.Rows, 6)
+		require.Equal(t, 6, program.Total) // 3 + 3 + 0
+		require.Empty(t, program.Hidden)
+		require.Empty(t, program.NextDay)
+	})
+
+	t.Run("rejects an invalid after_day", func(t *testing.T) {
+		f := newProgramFixture(t)
+		_, err := f.service.GetProgram(bounds,
+			time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC),
+			time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC),
+			nil, "not-a-date")
+		require.Error(t, err)
+	})
+
+	t.Run("empty window past the cursor", func(t *testing.T) {
+		f := newProgramFixture(t)
+		program, err := f.service.GetProgram(bounds,
+			time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC),
+			time.Date(2026, 12, 9, 2, 0, 0, 0, time.UTC),
+			nil, "2026-12-20")
+		require.NoError(t, err)
+		require.Equal(t, application.Program{}, program)
+	})
+
+	t.Run("propagates repository errors", func(t *testing.T) {
+		f := newProgramFixture(t)
+		f.repo.EXPECT().
+			CappedByBoundsAndBeginRange(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(nil, fmt.Errorf("db down"))
+
+		_, err := f.service.GetProgram(bounds,
+			time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC),
+			time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC),
+			nil, "")
+		require.Error(t, err)
+	})
+}
+
+// nextDayOf returns the calendar day after a "2006-01-02" day string.
+func nextDayOf(day string) string {
+	parsed, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		panic(err)
+	}
+	return parsed.AddDate(0, 0, 1).Format(time.DateOnly)
 }
