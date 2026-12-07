@@ -384,13 +384,22 @@
     return { x: cx - w / 2, y: cy - h / 2, w, h };
   });
 
+  // One dot per listed row, not per fetched event: the per-kind cap masks
+  // most fetched rows and would paint them anyway — a black blob over the
+  // cities — and every append would re-diff thousands of keyed circles
   const previewDots = $derived.by(() => {
-    return results.map((event) => ({
-      id: event.id,
-      cx: event.loc.lon,
-      cy: mercY(event.loc.lat),
-      r: previewView.w * 0.012,
-    }));
+    const dots: { id: string; cx: number; cy: number; r: number }[] = [];
+    for (const group of dayGroups) {
+      for (const event of group.events) {
+        dots.push({
+          id: event.id,
+          cx: event.loc.lon,
+          cy: mercY(event.loc.lat),
+          r: previewView.w * 0.012,
+        });
+      }
+    }
+    return dots;
   });
 
   // At most three names per view: the searched city always leads (a picked
