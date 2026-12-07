@@ -38,9 +38,12 @@ const config: UserConfig = {
   server: {
     allowedHosts: true,
     proxy: {
-      // proxy "/api" and "/_" to pocketbase_url
+      // proxy "/api" and "/_/" (pocketbase dashboard) to pocketbase_url.
+      // "/_" would also catch "/_app/*", which sveltekit serves itself in
+      // dev (the hydration-time /_app/env.js module) and must not be
+      // proxied away
       "/api": pocketbase_url,
-      "/_": pocketbase_url,
+      "/_/": pocketbase_url,
     },
   },
 };
