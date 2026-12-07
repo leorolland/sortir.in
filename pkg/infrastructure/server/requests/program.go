@@ -5,14 +5,17 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/leorolland/sortir.in/pkg/application"
 	"github.com/pocketbase/pocketbase/core"
 )
 
-// GetProgram serves GET /api/program: the landing program in one response —
-// the headline total over the window, the rows capped per (category, day),
-// and the masked counts behind the reveal buttons (ADR 0014).
+// GetProgram serves GET /api/program: the landing program in one chunked
+// response per filter change — the headline total over the window, the rows
+// capped per (category, day), the masked counts behind the reveal buttons
+// and the day to resume from (ADR 0014). after_day is the previous
+// response's next_day; absent on the first chunk.
 func GetProgram(e *core.RequestEvent) error {
 	bounds, err := getBoundsFromQueryParams(e.Request.URL.Query())
 	if err != nil {
@@ -29,12 +32,19 @@ func GetProgram(e *core.RequestEvent) error {
 		return e.Error(http.StatusBadRequest, fmt.Sprintf("invalid max time: %v", err), nil)
 	}
 
+	afterDay := e.Request.URL.Query().Get("after_day")
+	if afterDay != "" {
+		if _, err := time.Parse("2006-01-02", afterDay); err != nil {
+			return e.Error(http.StatusBadRequest, fmt.Sprintf("invalid after_day: %v", err), nil)
+		}
+	}
+
 	programService, ok := e.App.Store().Get("programService").(application.ProgramService)
 	if !ok {
 		return e.Error(http.StatusInternalServerError, "program service not found", nil)
 	}
 
-	program, err := programService.GetProgram(bounds, minTime, maxTime, getKindsFromQueryParams(e.Request.URL.Query()))
+	program, err := programService.GetProgram(bounds, minTime, maxTime, getKindsFromQueryParams(e.Request.URL.Query()), afterDay)
 	if err != nil {
 		return e.Error(http.StatusInternalServerError, fmt.Sprintf("failed to get program: %v", err), nil)
 	}

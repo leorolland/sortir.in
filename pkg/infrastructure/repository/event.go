@@ -185,9 +185,10 @@ func (r eventRepository) IDsEndingAfter(minEnd time.Time) ([]application.EventID
 
 // ByBoundsAndBeginRange returns every event beginning inside
 // [minDate, maxDate] and the bounds, restricted to kinds when non-empty,
-// ordered by begin then id for a stable capping. Dates bind as
+// ordered by begin then id for a stable capping. limit > 0 caps the loaded
+// rows so one chunk request bounds its own memory. Dates bind as
 // canonical-layout strings because SQLite compares them as text (ADR 0002).
-func (r eventRepository) ByBoundsAndBeginRange(bounds application.Bounds, minDate, maxDate time.Time, kinds []application.Kind) ([]application.ProgramRow, error) {
+func (r eventRepository) ByBoundsAndBeginRange(bounds application.Bounds, minDate, maxDate time.Time, kinds []application.Kind, limit int) ([]application.ProgramRow, error) {
 	conditions := []dbx.Expression{
 		dbx.NewExp("`begin` >= {:minDate}", dbx.Params{"minDate": minDate.UTC().Format(types.DefaultDateLayout)}),
 		dbx.NewExp("`begin` <= {:maxDate}", dbx.Params{"maxDate": maxDate.UTC().Format(types.DefaultDateLayout)}),
@@ -220,12 +221,16 @@ func (r eventRepository) ByBoundsAndBeginRange(bounds application.Bounds, minDat
 		Img           string  `db:"img"`
 	}
 
-	err := r.db.Get().
+	query := r.db.Get().
 		Select("id", "name", "kind", "`begin`", "`end`", "loc", "place", "address", "price", "price_currency", "source", "img").
 		From("events").
 		Where(dbx.And(conditions...)).
-		OrderBy("`begin` ASC", "id ASC").
-		All(&rows)
+		OrderBy("`begin` ASC", "id ASC")
+	if limit > 0 {
+		query = query.Limit(int64(limit))
+	}
+
+	err := query.All(&rows)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +262,43 @@ func (r eventRepository) ByBoundsAndBeginRange(bounds application.Bounds, minDat
 	}
 
 	return events, nil
+}
+
+// CountByBoundsAndBeginRange counts the events ByBoundsAndBeginRange would
+// return: the same conditions, one COUNT(*) instead of the rows.
+func (r eventRepository) CountByBoundsAndBeginRange(bounds application.Bounds, minDate, maxDate time.Time, kinds []application.Kind) (int, error) {
+	conditions := []dbx.Expression{
+		dbx.NewExp("`begin` >= {:minDate}", dbx.Params{"minDate": minDate.UTC().Format(types.DefaultDateLayout)}),
+		dbx.NewExp("`begin` <= {:maxDate}", dbx.Params{"maxDate": maxDate.UTC().Format(types.DefaultDateLayout)}),
+		dbx.NewExp("json_extract(loc, '$.lat') >= {:south}", dbx.Params{"south": bounds.South}),
+		dbx.NewExp("json_extract(loc, '$.lat') <= {:north}", dbx.Params{"north": bounds.North}),
+		dbx.NewExp("json_extract(loc, '$.lon') >= {:west}", dbx.Params{"west": bounds.West}),
+		dbx.NewExp("json_extract(loc, '$.lon') <= {:east}", dbx.Params{"east": bounds.East}),
+	}
+
+	if len(kinds) > 0 {
+		kindValues := make([]any, len(kinds))
+		for i, kind := range kinds {
+			kindValues[i] = string(kind)
+		}
+		conditions = append(conditions, dbx.In("kind", kindValues...))
+	}
+
+	var rows []struct {
+		Amount int `db:"amount"`
+	}
+	err := r.db.Get().
+		Select("COUNT(*) AS amount").
+		From("events").
+		Where(dbx.And(conditions...)).
+		All(&rows)
+	if err != nil {
+		return 0, err
+	}
+	if len(rows) == 0 {
+		return 0, nil
+	}
+	return rows[0].Amount, nil
 }
 
 // CitiesWithActiveEvents aggregates the distinct city names stored in the

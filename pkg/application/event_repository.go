@@ -37,7 +37,12 @@ type EventRepository interface {
 	// [minDate, maxDate] and the bounds, restricted to kinds when non-empty,
 	// ordered by begin then id. Unlike the pins window (which matches on
 	// end), the landing program lists events that have not started yet.
-	ByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind) ([]ProgramRow, error)
+	// limit <= 0 loads without a cap; the program chunks pass
+	// ProgramChunkQueryLimit to bound each request's memory.
+	ByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind, limit int) ([]ProgramRow, error)
+	// CountByBoundsAndBeginRange counts the events ByBoundsAndBeginRange
+	// would return, without loading them.
+	CountByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind) (int, error)
 }
 
 // EventIDEnd is a lightweight event reference carrying only the fields needed

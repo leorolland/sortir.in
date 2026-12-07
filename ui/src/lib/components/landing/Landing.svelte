@@ -110,21 +110,56 @@
 
   let resetKey = "";
 
-  // The program restarts on every query change: one request brings the
-  // total, the capped rows and the masked counts (ADR 0014). The effect
-  // only writes state it never reads, so it cannot loop.
+  // The program restarts on every query change: the first chunk brings the
+  // total, the capped rows and the masked counts (ADR 0014), later chunks
+  // append as the reader scrolls. The effect only writes state it never
+  // reads, so it cannot loop; the shared controller also cancels an
+  // in-flight chunk when the query moves.
+  let programController: AbortController | null = null;
+  let chunkLoading = $state(false);
+
   $effect(() => {
     const nextKey = JSON.stringify([g.where, $kindFilters, g.range, g.dayMode, g.pickedDay]);
     if (nextKey === resetKey) return;
     resetKey = nextKey;
-    const controller = new AbortController();
+    programController?.abort();
+    programController = new AbortController();
     g.count = null;
     g.durationMs = null;
     g.countFailed = false;
     g.program = null;
     revealed = {};
-    g.loadProgram(controller.signal);
-    return () => controller.abort();
+    chunkLoading = false;
+    g.loadProgram(null, programController.signal);
+    return () => programController?.abort();
+  });
+
+  // The list keeps fetching chunks while the sentinel sits inside the fold
+  // margin — each one is day-aligned and capped, so pages stay small even
+  // for a whole-France window
+  async function loadNextChunk() {
+    const cursor = g.program?.next_day;
+    if (!cursor || chunkLoading) return;
+    chunkLoading = true;
+    programController = new AbortController();
+    try {
+      await g.loadProgram(cursor, programController.signal);
+    } finally {
+      chunkLoading = false;
+    }
+  }
+
+  $effect(() => {
+    const sentinel = document.getElementById("program-sentinel");
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadNextChunk();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
   });
 
   async function revealKind(day: string, kind: string) {
@@ -493,10 +528,18 @@
               onclick={() => revealKind(group.key, entry.kind)}
             >
               <span class="movies-reveal-count">{entry.count}</span>
-              {#if entry.count === 1}
-                autre {kindSingular(kindLabel(entry.kind))} - Afficher
+              {#if entry.kind in KIND_LABELS}
+                {#if entry.count === 1}
+                  autre {kindSingular(kindLabel(entry.kind))} - Afficher
+                {:else}
+                  autres {kindPlural(kindLabel(entry.kind))} - Afficher
+                {/if}
               {:else}
-                autres {kindPlural(kindLabel(entry.kind))} - Afficher
+                {#if entry.count === 1}
+                  autre événement - Afficher
+                {:else}
+                  autres événements - Afficher
+                {/if}
               {/if}
             </button>
           {/each}
@@ -538,6 +581,7 @@
         </div>
       </section>
     {/if}
+    <div id="program-sentinel" aria-hidden="true"></div>
   </main>
 
   <div class="field">

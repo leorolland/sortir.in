@@ -46,6 +46,9 @@ export type Program = {
   total: number;
   rows: ProgramRow[];
   hidden: { kind: string; day: string; count: number }[];
+  // the Paris day the next chunk resumes from, "" once the window is
+  // walked through
+  next_day: string;
 };
 
 // UTC instants delimiting one Paris calendar day: the server buckets rows
@@ -140,11 +143,14 @@ export class LandingState extends FilterState {
   }
 
   // One /api/program call per filter change replaces the old count probe +
-  // paged fill: the response carries the headline total, the rows already
-  // capped per (category, day) and the masked counts behind the reveal
-  // buttons (ADR 0014). The begin-range semantics stay the list's
-  // (begin within the window), not the pins' interval overlap.
-  async loadProgram(signal: AbortSignal) {
+  // paged fill: the first chunk carries the headline total, the rows
+  // already capped per (category, day) and the masked counts behind the
+  // reveal buttons; later chunks (after_day) append to it (ADR 0014). The
+  // begin-range semantics stay the list's (begin within the window), not
+  // the pins' interval overlap.
+  async loadProgram(afterDay: string | null, signal: AbortSignal) {
+    const firstChunk = afterDay === null;
+    if (!firstChunk && (this.program === null || this.program.next_day === "")) return;
     const debut = performance.now();
     try {
       const { min, max } = this.dateWindow();
@@ -157,16 +163,30 @@ export class LandingState extends FilterState {
       params.set("min_time", min.toISOString());
       params.set("max_time", max.toISOString());
       if (this.kinds.length > 0) params.set("kinds", this.kinds.join(","));
+      if (afterDay !== null) params.set("after_day", afterDay);
       const response = await fetch(`${base}/api/program?${params}`, { signal });
       if (!response.ok) throw new Error(`program: ${response.status}`);
-      const program = (await response.json()) as Program;
+      const chunk = (await response.json()) as Program;
       if (signal.aborted) return;
-      this.program = program;
-      this.count = program.total;
-      this.durationMs = Math.round(performance.now() - debut);
+      if (firstChunk) {
+        this.program = chunk;
+        this.count = chunk.total;
+        this.durationMs = Math.round(performance.now() - debut);
+      } else {
+        const current = this.program;
+        if (current === null) return; // the query moved on meanwhile
+        this.program = {
+          total: current.total,
+          rows: [...current.rows, ...chunk.rows],
+          hidden: [...current.hidden, ...chunk.hidden],
+          next_day: chunk.next_day,
+        };
+      }
     } catch {
       if (signal.aborted) return;
-      this.countFailed = true;
+      // a failed chunk keeps what is listed; the sentinel retries on the
+      // next intersection
+      if (firstChunk) this.countFailed = true;
     }
   }
 
