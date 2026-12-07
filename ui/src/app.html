@@ -3,8 +3,10 @@
 
 <head>
   <meta charset="utf-8" />
-  <!-- No static title here: it would precede %sveltekit.head% and win
-       over every page's own title (document.title reads the first one) -->
+  <!-- No static title here: the kit injects each page's own head below,
+       and a title this high would win (document.title reads the first one).
+       Do not write the head placeholder token inside this comment: the
+       template processor replaces its first occurrence, comment included. -->
   <meta name="description" content="Trouvez les événements autour de vous : concerts, spectacles, marchés, expositions… Explorez la carte interactive pour savoir quoi faire près de chez vous." />
   <link rel="canonical" href="https://sortir.in/" />
   <meta property="og:type" content="website" />
