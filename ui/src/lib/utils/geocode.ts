@@ -1,14 +1,14 @@
-const PHOTON_REVERSE_URL = 'https://photon.komoot.io/reverse';
-const PHOTON_SEARCH_URL = 'https://photon.komoot.io/api';
+const PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse";
+const PHOTON_SEARCH_URL = "https://photon.komoot.io/api";
 
 // Continental Europe, including Iceland and Cyprus: city search stays
 // relevant to the app's area instead of returning same-named places from
 // the rest of the world ("Florence" in the US, ...). The Canary Islands
 // fall outside on purpose (geographically African).
-const EUROPE_BBOX = '-25, 34, 35, 72';
+const EUROPE_BBOX = "-25, 34, 35, 72";
 
 // City-level OSM place types matched by the full text search
-const CITY_OSM_TAGS = ['place:city', 'place:town', 'place:village'];
+const CITY_OSM_TAGS = ["place:city", "place:town", "place:village"];
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // coordinates are rounded to 2 decimals to share cache entries, ~1km grid
@@ -31,11 +31,23 @@ export type Place = {
 
 // city/zone level keys, checked in order, the first non empty one is used
 const cityTierProperties = [
-  'city', 'town', 'village', 'municipality', 'locality', 'hamlet',
-  'suburb', 'borough', 'district'
+  "city",
+  "town",
+  "village",
+  "municipality",
+  "locality",
+  "hamlet",
+  "suburb",
+  "borough",
+  "district",
 ] as const;
 
-const placeProperties = [...cityTierProperties, 'county', 'state', 'country'] as const;
+const placeProperties = [
+  ...cityTierProperties,
+  "county",
+  "state",
+  "country",
+] as const;
 
 type PhotonResponse = {
   features: {
@@ -69,10 +81,10 @@ export async function reverseGeocode(lat: number, lon: number): Promise<Place> {
 
   try {
     const url = new URL(PHOTON_REVERSE_URL);
-    url.searchParams.append('lat', lat.toString());
-    url.searchParams.append('lon', lon.toString());
-    url.searchParams.append('lang', 'fr');
-    url.searchParams.append('radius', '50');
+    url.searchParams.append("lat", lat.toString());
+    url.searchParams.append("lon", lon.toString());
+    url.searchParams.append("lang", "fr");
+    url.searchParams.append("radius", "50");
 
     const response = await fetch(url.toString());
     if (!response.ok) {
@@ -85,7 +97,7 @@ export async function reverseGeocode(lat: number, lon: number): Promise<Place> {
     cache.set(key, { place, expiresAt: Date.now() + CACHE_TTL_MS });
     return place;
   } catch (error) {
-    console.error('Error during reverse geocoding:', error);
+    console.error("Error during reverse geocoding:", error);
     return {};
   }
 }
@@ -99,7 +111,7 @@ function extractPlace(result: PhotonResponse): Place {
   const place: Place = {};
   for (const key of placeProperties) {
     const value = properties[key];
-    if (typeof value === 'string' && value !== '') {
+    if (typeof value === "string" && value !== "") {
       place[key] = value;
     }
   }
@@ -139,7 +151,7 @@ export async function searchCities(
   options: { near?: { lat: number; lon: number }; limit?: number } = {}
 ): Promise<CityResult[]> {
   const trimmed = query.trim();
-  if (trimmed === '') {
+  if (trimmed === "") {
     return [];
   }
 
@@ -152,16 +164,16 @@ export async function searchCities(
 
   try {
     const url = new URL(PHOTON_SEARCH_URL);
-    url.searchParams.append('q', trimmed);
-    url.searchParams.append('lang', 'fr');
-    url.searchParams.append('limit', limit.toString());
-    url.searchParams.append('bbox', EUROPE_BBOX);
+    url.searchParams.append("q", trimmed);
+    url.searchParams.append("lang", "fr");
+    url.searchParams.append("limit", limit.toString());
+    url.searchParams.append("bbox", EUROPE_BBOX);
     for (const tag of CITY_OSM_TAGS) {
-      url.searchParams.append('osm_tag', tag);
+      url.searchParams.append("osm_tag", tag);
     }
     if (options.near) {
-      url.searchParams.append('lat', options.near.lat.toString());
-      url.searchParams.append('lon', options.near.lon.toString());
+      url.searchParams.append("lat", options.near.lat.toString());
+      url.searchParams.append("lon", options.near.lon.toString());
     }
 
     const response = await fetch(url.toString());
@@ -177,13 +189,13 @@ export async function searchCities(
     searchCache.set(key, { results, expiresAt: Date.now() + CACHE_TTL_MS });
     return results;
   } catch (error) {
-    console.error('Error during city search:', error);
+    console.error("Error during city search:", error);
     return [];
   }
 }
 
 function extractCity(
-  feature: PhotonSearchResponse['features'][number]
+  feature: PhotonSearchResponse["features"][number]
 ): CityResult | null {
   const properties = feature.properties;
   const coordinates = feature.geometry?.coordinates;
@@ -193,12 +205,12 @@ function extractCity(
 
   const name = properties.name;
   const country = properties.country;
-  if (typeof name !== 'string' || typeof country !== 'string') {
+  if (typeof name !== "string" || typeof country !== "string") {
     return null;
   }
 
   const admin = [properties.state, properties.county].find(
-    (value): value is string => typeof value === 'string' && value !== ''
+    (value): value is string => typeof value === "string" && value !== ""
   );
 
   return {
@@ -206,7 +218,7 @@ function extractCity(
     country,
     ...(admin ? { admin } : {}),
     lon: coordinates[0],
-    lat: coordinates[1]
+    lat: coordinates[1],
   };
 }
 
@@ -219,22 +231,24 @@ function extractCity(
 export function placeDisplayPhrase(place: Place, zoom: number): string {
   // country scale
   if (zoom < 8) {
-    return place.country ? `en ${place.country}` : '';
+    return place.country ? `en ${place.country}` : "";
   }
 
   // department scale, falls back to the region
   if (zoom < 11) {
     const department = place.county ?? place.state;
-    return department ? `en ${department}` : '';
+    return department ? `en ${department}` : "";
   }
 
   // city/zone scale
   for (const key of cityTierProperties) {
     const city = place[key];
     if (city) {
-      return /^[aeiouyéèêàâîôû]/i.test(city) ? `autour d'${city}` : `autour de ${city}`;
+      return /^[aeiouyéèêàâîôû]/i.test(city)
+        ? `autour d'${city}`
+        : `autour de ${city}`;
     }
   }
 
-  return '';
+  return "";
 }

@@ -1,9 +1,12 @@
-import { base } from "$app/paths";
-import { kindFilters } from "$lib/stores/filters";
-import { CATEGORIES, type Category } from "$lib/utils/categories";
-import { DateRange, getTodayRangeLabel, toDayString } from "$lib/utils/dateUtils";
-import { reverseGeocode, placeDisplayPhrase } from "$lib/utils/geocode";
-import { kindPhrase } from "$lib/utils/kinds";
+import { kindFilters } from "#lib/stores/filters";
+import { CATEGORIES, type Category } from "#lib/utils/categories";
+import {
+  DateRange,
+  getTodayRangeLabel,
+  toDayString,
+} from "#lib/utils/dateUtils";
+import { reverseGeocode, placeDisplayPhrase } from "#lib/utils/geocode";
+import { kindPhrase } from "#lib/utils/kinds";
 
 export type Editor = "quoi" | "quand" | "ou";
 
@@ -12,7 +15,12 @@ export type Where =
   | { type: "around"; lat: number; lon: number; label: string | null }
   | { type: "city"; name: string; lat: number; lon: number; radius: number };
 
-export const CITIES: { name: string; lat: number; lon: number; radius: number }[] = [
+export const CITIES: {
+  name: string;
+  lat: number;
+  lon: number;
+  radius: number;
+}[] = [
   { name: "Paris", lat: 48.8566, lon: 2.3522, radius: 10 },
   { name: "Marseille", lat: 43.2965, lon: 5.3698, radius: 8 },
   { name: "Lyon", lat: 45.764, lon: 4.8357, radius: 8 },
@@ -27,7 +35,12 @@ export const CITIES: { name: string; lat: number; lon: number; radius: number }[
   { name: "Grenoble", lat: 45.1885, lon: 5.7245, radius: 5 },
 ];
 
-export const FRANCE_BOUNDS = { north: 51.5, south: 41.0, west: -5.5, east: 9.8 };
+export const FRANCE_BOUNDS = {
+  north: 51.5,
+  south: 41.0,
+  west: -5.5,
+  east: 9.8,
+};
 export const AROUND_RADIUS_KM = 10;
 export const CITY_ZOOM = 12;
 
@@ -55,7 +68,11 @@ export function decapitalize(phrase: string): string {
 
 export function categoryForKinds(kinds: string[]): Category | null {
   if (kinds.length === 0) return null;
-  return CATEGORIES.find((category) => kinds.every((kind) => category.kinds.includes(kind))) ?? null;
+  return (
+    CATEGORIES.find((category) =>
+      kinds.every((kind) => category.kinds.includes(kind))
+    ) ?? null
+  );
 }
 
 // Shared filter state (quoi / quand / où) for the filter tray and every
@@ -76,7 +93,9 @@ export class FilterState {
   // (until the next geocode). The phrase can lag one geocode behind the
   // coordinates, or be null when the place resolved to nothing. The
   // landing never sets it.
-  viewing = $state<{ lat: number; lon: number; phrase: string | null } | null>(null);
+  viewing = $state<{ lat: number; lon: number; phrase: string | null } | null>(
+    null
+  );
 
   // Mirror of the shared kindFilters store: $store auto-subscriptions don't
   // compile inside .svelte.ts class bodies, so subscribe explicitly.
@@ -88,7 +107,9 @@ export class FilterState {
   }
 
   readonly todayString = toDayString(new Date());
-  readonly maxDayString = toDayString(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000));
+  readonly maxDayString = toDayString(
+    new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+  );
   readonly rangeOptions = [
     { id: DateRange.TODAY, label: getTodayRangeLabel() },
     { id: DateRange.TOMORROW, label: "Demain" },
@@ -104,8 +125,9 @@ export class FilterState {
 
   pickedCategory = $derived(
     this.pickedCategoryId
-      ? (CATEGORIES.find((category) => category.id === this.pickedCategoryId) ?? null)
-      : null,
+      ? (CATEGORIES.find((category) => category.id === this.pickedCategoryId) ??
+          null)
+      : null
   );
 
   selectedCategoryId = $derived(categoryForKinds(this.kinds)?.id ?? null);
@@ -128,7 +150,8 @@ export class FilterState {
     const kinds = this.kinds;
     if (kinds.length === 0) return "n'importe quoi";
     const category = categoryForKinds(kinds);
-    if (category && category.kinds.length === kinds.length) return category.name;
+    if (category && category.kinds.length === kinds.length)
+      return category.name;
     const phrases = kinds.map((kind) => kindPhrase(kind));
     if (phrases.length === 1) return phrases[0];
     if (phrases.length === 2) return `${phrases[0]} ou ${phrases[1]}`;
@@ -140,7 +163,8 @@ export class FilterState {
       return `le ${decapitalize(this.dayPhraseFormatter.format(this.pickedDay))}`;
     }
     const label =
-      this.rangeOptions.find((option) => option.id === this.range)?.label ?? "aujourd'hui";
+      this.rangeOptions.find((option) => option.id === this.range)?.label ??
+      "aujourd'hui";
     return decapitalize(label);
   });
 
@@ -152,7 +176,7 @@ export class FilterState {
           ? this.where.label
             ? decapitalize(this.where.label)
             : "près de chez moi"
-          : `à ${this.where.name}`),
+          : `à ${this.where.name}`)
   );
 
   isCategoryActive(category: Category): boolean {
@@ -235,7 +259,10 @@ export class FilterState {
     const at = ou.indexOf("@");
     if (at !== -1) {
       const name = ou.slice(0, at);
-      const [lat, lon] = ou.slice(at + 1).split(",").map(Number);
+      const [lat, lon] = ou
+        .slice(at + 1)
+        .split(",")
+        .map(Number);
       if (name && Number.isFinite(lat) && Number.isFinite(lon)) {
         return { type: "city", name, lat, lon, radius: AROUND_RADIUS_KM };
       }
@@ -280,12 +307,14 @@ export class FilterState {
   urlWhat(): string | null {
     if (this.kinds.length === 0) return null;
     const category = categoryForKinds(this.kinds);
-    if (category && category.kinds.length === this.kinds.length) return category.id;
+    if (category && category.kinds.length === this.kinds.length)
+      return category.id;
     return this.kinds.join(",");
   }
 
   urlWhen(): string | null {
-    if (this.dayMode) return this.pickedDay ? toDayString(this.pickedDay) : null;
+    if (this.dayMode)
+      return this.pickedDay ? toDayString(this.pickedDay) : null;
     if (this.range === DateRange.TODAY) return null;
     return FilterState.RANGE_PARAMS[this.range] ?? null;
   }
@@ -293,10 +322,13 @@ export class FilterState {
   urlWhere(): string | null {
     // The geocoded map position is the search key: the landing cannot map
     // it to one of its cities, so it travels as raw coordinates
-    if (this.viewing) return `${this.viewing.lat.toFixed(6)},${this.viewing.lon.toFixed(6)}`;
+    if (this.viewing)
+      return `${this.viewing.lat.toFixed(6)},${this.viewing.lon.toFixed(6)}`;
     if (this.where.type === "city") {
       const where = this.where;
-      const pinned = CITIES.some((c) => c.name.toLowerCase() === where.name.toLowerCase());
+      const pinned = CITIES.some(
+        (c) => c.name.toLowerCase() === where.name.toLowerCase()
+      );
       // A pinned city travels as its bare name (readable, matches the
       // landing's params); a searched one carries its coordinates or the
       // pick could never be restored — it is not in the pinned list
@@ -321,7 +353,7 @@ export class FilterState {
     const ou = this.urlWhere();
     if (ou !== null) params.set("ou", ou);
     const query = params.toString();
-    return `${base}/${query ? `?${query}` : ""}`;
+    return `/${query ? `?${query}` : ""}`;
   });
 
   // Resolves the device position into an "around" pick. onPicked fires on
@@ -330,7 +362,8 @@ export class FilterState {
   locate(onPicked?: () => void) {
     if (this.locating) return;
     if (!("geolocation" in navigator)) {
-      this.locateError = "La géolocalisation n'est pas disponible sur cet appareil.";
+      this.locateError =
+        "La géolocalisation n'est pas disponible sur cet appareil.";
       return;
     }
 
@@ -342,7 +375,9 @@ export class FilterState {
         const lon = position.coords.longitude;
         const place = await reverseGeocode(lat, lon);
         const phrase = placeDisplayPhrase(place, CITY_ZOOM);
-        const label = phrase ? phrase.charAt(0).toUpperCase() + phrase.slice(1) : null;
+        const label = phrase
+          ? phrase.charAt(0).toUpperCase() + phrase.slice(1)
+          : null;
         this.where = { type: "around", lat, lon, label };
         this.viewing = null;
         this.locating = false;
@@ -353,7 +388,7 @@ export class FilterState {
         this.locating = false;
         this.locateError = "Localisation impossible — recherchez une ville.";
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
     );
   }
 }

@@ -125,10 +125,10 @@
     {/if}
   {/if}
   {#await coll.listAuthMethods({ $autoCancel: false }) then methods}
-    {#each methods.authProviders as p}
-      <button type="button" onclick={() => providerLogin(p, coll)}
-        >Sign-in with {p.name}</button
-      >
+    {#each methods.oauth2.providers as p}
+      <button type="button" onclick={() => providerLogin(p, coll)}>
+        Sign-in with {p.name}
+      </button>
     {/each}
   {:catch}
     <!-- pocketbase not working -->

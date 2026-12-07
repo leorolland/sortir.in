@@ -9,35 +9,94 @@
  * "Cinéma Saint-André des Prés" → "Saint-André", "13 Rue Henri" → ""
  */
 const VENUE_TYPE_WORDS = new Set([
-  'arena', 'arenes', 'bar', 'basilique', 'bibliotheque',
-  'boulangerie', 'brasserie', 'cafe', 'cathedrale', 'chateau',
-  'cinema', 'cirque', 'eglise', 'espace', 'galerie',
-  'gare', 'halle', 'halles', 'hotel', 'hyper',
-  'hypermarket', 'librairie', 'maison', 'mairie', 'marche',
-  'mediatheque', 'museum', 'musee', 'parc', 'pharmacie',
-  'patisserie', 'piscine', 'restaurant', 'salle', 'stade',
-  'supermarche', 'supermarket', 'synagogue', 'temple', 'theatre',
-  'zoo'
+  "arena",
+  "arenes",
+  "bar",
+  "basilique",
+  "bibliotheque",
+  "boulangerie",
+  "brasserie",
+  "cafe",
+  "cathedrale",
+  "chateau",
+  "cinema",
+  "cirque",
+  "eglise",
+  "espace",
+  "galerie",
+  "gare",
+  "halle",
+  "halles",
+  "hotel",
+  "hyper",
+  "hypermarket",
+  "librairie",
+  "maison",
+  "mairie",
+  "marche",
+  "mediatheque",
+  "museum",
+  "musee",
+  "parc",
+  "pharmacie",
+  "patisserie",
+  "piscine",
+  "restaurant",
+  "salle",
+  "stade",
+  "supermarche",
+  "supermarket",
+  "synagogue",
+  "temple",
+  "theatre",
+  "zoo",
 ]);
 
 const TRAILING_STOP_WORDS = new Set([
-  'a', 'au', 'aux', 'd', 'de', 'des',
-  'du', 'en', 'et', 'la', 'le', 'les',
-  'l', 'of', 'ou', 'sur', 'sous', 'the'
+  "a",
+  "au",
+  "aux",
+  "d",
+  "de",
+  "des",
+  "du",
+  "en",
+  "et",
+  "la",
+  "le",
+  "les",
+  "l",
+  "of",
+  "ou",
+  "sur",
+  "sous",
+  "the",
 ]);
 
 const STREET_WORDS = new Set([
-  'allee', 'avenue', 'bd', 'boulevard', 'chemin',
-  'impasse', 'route', 'rue', 'voie', 'zone'
+  "allee",
+  "avenue",
+  "bd",
+  "boulevard",
+  "chemin",
+  "impasse",
+  "route",
+  "rue",
+  "voie",
+  "zone",
 ]);
 
 const GENERIC_WORDS = new Set([
-  'cour', 'cours', 'esplanade', 'parvis',
-  'place', 'square'
+  "cour",
+  "cours",
+  "esplanade",
+  "parvis",
+  "place",
+  "square",
 ]);
 
 function foldWord(word: string): string {
-  return word.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  return word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 function isVenueTypeWord(word: string): boolean {
@@ -65,27 +124,27 @@ function titleCaseWord(word: string): string {
     if (capitalize && /\p{L}/u.test(runes[i])) {
       runes[i] = runes[i].toUpperCase();
       capitalize = false;
-    } else if (runes[i] === '-' || runes[i] === "'") {
+    } else if (runes[i] === "-" || runes[i] === "'") {
       capitalize = true;
     }
   }
-  return runes.join('');
+  return runes.join("");
 }
 
 function titleCaseWords(words: string[]): string {
   return words
     .map((word, i) =>
-      i > 0 && isTrailingStopWord(word) ? word.toLowerCase() : titleCaseWord(word)
+      i > 0 && isTrailingStopWord(word)
+        ? word.toLowerCase()
+        : titleCaseWord(word)
     )
-    .join(' ');
+    .join(" ");
 }
 
 export function shortPlaceTitle(place: string): string {
-  const words = place
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word));
-  if (words.length === 0) return '';
-  if (isAddressLikePlace(words)) return '';
+  const words = place.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
+  if (words.length === 0) return "";
+  if (isAddressLikePlace(words)) return "";
 
   let i = 0;
   while (i < words.length && isVenueTypeWord(words[i])) i++;
@@ -100,7 +159,10 @@ export function shortPlaceTitle(place: string): string {
     }
   }
 
-  if (core.length === 1 && (isVenueTypeWord(core[0]) || isGenericPlaceWord(core[0]))) {
+  if (
+    core.length === 1 &&
+    (isVenueTypeWord(core[0]) || isGenericPlaceWord(core[0]))
+  ) {
     core = full;
   }
 
@@ -112,18 +174,22 @@ export function shortPlaceTitle(place: string): string {
     core = full.length > 3 ? full.slice(0, 3) : full;
   }
 
-  if (core.length === 1 && isGenericPlaceWord(core[0])) return '';
+  if (core.length === 1 && isGenericPlaceWord(core[0])) return "";
 
-  while (core.length > 1 && [...core.join(' ')].length > 24) {
+  while (core.length > 1 && [...core.join(" ")].length > 24) {
     core = core.slice(0, -1);
   }
   let label = titleCaseWords(core);
   const runes = [...label];
   if (runes.length > 24) {
-    label = runes.slice(0, 21).join('').replace(/[- ]+$/, '') + '…';
+    label =
+      runes
+        .slice(0, 21)
+        .join("")
+        .replace(/[- ]+$/, "") + "…";
   }
-  label = label.replace(/^[\s\-\u2013\u2014]+|[\s\-\u2013\u2014]+$/g, '');
-  if (!label) return '';
+  label = label.replace(/^[\s\-\u2013\u2014]+|[\s\-\u2013\u2014]+$/g, "");
+  if (!label) return "";
 
   return label;
 }

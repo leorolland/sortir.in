@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { getRelativeTimeDisplay } from '$lib/utils/dateUtils';
-  import { kindLabel } from '$lib/utils/kinds';
-  import { kindFilters } from '$lib/stores/filters';
-  import FloatingPanel from './FloatingPanel.svelte';
-  import CrossIcon from './CrossIcon.svelte';
-  import type { EventsResponse } from '$lib/pocketbase/generated-types';
-  import { onDestroy, onMount } from 'svelte';
-  import { eventsStore } from '$lib/stores/events';
+  import { getRelativeTimeDisplay } from "#lib/utils/dateUtils";
+  import { kindLabel } from "#lib/utils/kinds";
+  import { kindFilters } from "#lib/stores/filters";
+  import FloatingPanel from "./FloatingPanel.svelte";
+  import CrossIcon from "./CrossIcon.svelte";
+  import type { EventsResponse } from "#lib/pocketbase/generated-types";
+  import { onDestroy, onMount } from "svelte";
+  import { eventsStore } from "#lib/stores/events";
 
-  type SidebarEvent = EventsResponse & { timeInfo: { status: string; display: string } };
+  type SidebarEvent = EventsResponse & {
+    timeInfo: { status: string; display: string };
+  };
 
   export let collapsed = true;
   // Called when the user clicks a suggestion; MapView owns the pin focus
@@ -31,16 +33,22 @@
   // Precompute time info once per event, then drop terminated/unknown/movie
   // and sort by soonest begin (PocketBase dates sort lexicographically)
   $: sidebarEvents = events
-    .map((event) => ({ ...event, timeInfo: getRelativeTimeDisplay(event.begin, event.end) }))
-    .filter((event) => event.timeInfo.status !== 'Terminé')
-    .filter((event) => event.kind !== 'unknown' && event.kind !== 'movie')
+    .map((event) => ({
+      ...event,
+      timeInfo: getRelativeTimeDisplay(event.begin, event.end),
+    }))
+    .filter((event) => event.timeInfo.status !== "Terminé")
+    .filter((event) => event.kind !== "unknown" && event.kind !== "movie")
     .sort((a, b) => a.begin.localeCompare(b.begin));
 
   // Group events by kind
-  $: groupedEvents = sidebarEvents.reduce((acc, event) => {
-    acc[event.kind] = [...(acc[event.kind] || []), event];
-    return acc;
-  }, {} as Record<string, SidebarEvent[]>);
+  $: groupedEvents = sidebarEvents.reduce(
+    (acc, event) => {
+      acc[event.kind] = [...(acc[event.kind] || []), event];
+      return acc;
+    },
+    {} as Record<string, SidebarEvent[]>
+  );
 
   $: kinds = Object.keys(groupedEvents);
 
@@ -48,12 +56,16 @@
   $: visibleGroups =
     $kindFilters.length > 0
       ? Object.fromEntries(
-          Object.entries(groupedEvents).filter(([kind]) => $kindFilters.includes(kind))
+          Object.entries(groupedEvents).filter(([kind]) =>
+            $kindFilters.includes(kind)
+          )
         )
       : groupedEvents;
 
   function timeLabel(event: SidebarEvent): string {
-    return event.timeInfo.status === 'En cours' ? 'En cours' : event.timeInfo.display;
+    return event.timeInfo.status === "En cours"
+      ? "En cours"
+      : event.timeInfo.display;
   }
 
   // Collapse/expand only moves the panel itself: the map camera is left
@@ -82,7 +94,9 @@
           aria-label="Annuler les filtres"
         >
           <span class="clear-filter-label">
-            {$kindFilters.length === 1 ? kindLabel($kindFilters[0]) : `${$kindFilters.length} filtres`}
+            {$kindFilters.length === 1
+              ? kindLabel($kindFilters[0])
+              : `${$kindFilters.length} filtres`}
           </span>
           <span class="clear-filter-count">{$kindFilters.length}</span>
           <CrossIcon size={12} />
@@ -121,24 +135,34 @@
             {#each Object.keys(visibleGroups) as kind}
               <h3 class="kind-title">{kindLabel(kind)}</h3>
               {#each visibleGroups[kind] as event}
-              <button
-                class="event-item"
-                onclick={() => onEventClick(event)}
-              >
-                {#if event.img}
-                  <img src={event.img} alt={event.name} class="event-img" loading="lazy" />
-                {:else}
-                  <div class="event-img event-img-placeholder" aria-hidden="true"></div>
-                {/if}
-                <div class="event-content">
-                  <div class="event-name">{event.name}</div>
-                  {#if event.place}
-                    <div class="event-place">{event.place}</div>
+                <button class="event-item" onclick={() => onEventClick(event)}>
+                  {#if event.img}
+                    <img
+                      src={event.img}
+                      alt={event.name}
+                      class="event-img"
+                      loading="lazy"
+                    />
+                  {:else}
+                    <div
+                      class="event-img event-img-placeholder"
+                      aria-hidden="true"
+                    ></div>
                   {/if}
-                  <div class="event-time" class:ongoing={event.timeInfo.status === 'En cours'}>{timeLabel(event)}</div>
-                </div>
-              </button>
-            {/each}
+                  <div class="event-content">
+                    <div class="event-name">{event.name}</div>
+                    {#if event.place}
+                      <div class="event-place">{event.place}</div>
+                    {/if}
+                    <div
+                      class="event-time"
+                      class:ongoing={event.timeInfo.status === "En cours"}
+                    >
+                      {timeLabel(event)}
+                    </div>
+                  </div>
+                </button>
+              {/each}
             {/each}
           {:else}
             <div class="no-events-message">
@@ -233,7 +257,7 @@
     align-items: center;
     font-size: 16px;
     padding: 0;
-    color: #007AFF;
+    color: #007aff;
     z-index: 10;
     transition: all 0.2s ease;
   }
@@ -263,7 +287,7 @@
     align-items: center;
     font-size: 22px;
     padding: 0;
-    color: #007AFF;
+    color: #007aff;
     transition: all 0.2s ease;
     pointer-events: auto;
   }
@@ -304,7 +328,9 @@
     justify-content: center;
     align-items: center;
     gap: 6px;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
     font-size: 14px;
     font-weight: 600;
     padding: 0 14px;
@@ -370,14 +396,19 @@
     border-radius: 16px;
     background-color: rgba(255, 255, 255, 0.5);
     cursor: pointer;
-    transition: all 0.2s ease, opacity 0.3s ease, transform 0.3s ease;
+    transition:
+      all 0.2s ease,
+      opacity 0.3s ease,
+      transform 0.3s ease;
     width: 100%;
     text-align: left;
     border: none;
     display: flex;
     align-items: center;
     gap: 12px;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
     position: relative;
     overflow: hidden;
@@ -397,7 +428,9 @@
   }
 
   .kind-title {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
     font-size: 20px;
     font-weight: 700;
     color: #000;
@@ -454,7 +487,7 @@
   .event-place {
     font-size: 13px;
     font-weight: 500;
-    color: #8E8E93;
+    color: #8e8e93;
     max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
@@ -468,12 +501,12 @@
     border-radius: 20px;
     display: inline-block;
     background-color: rgba(0, 122, 255, 0.1);
-    color: #007AFF;
+    color: #007aff;
     letter-spacing: -0.1px;
   }
 
   .event-time.ongoing {
-    background-color: #007AFF;
+    background-color: #007aff;
     color: #fff;
   }
 
@@ -486,7 +519,9 @@
   }
 
   .kind-chip {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
     font-size: 13px;
     font-weight: 600;
     padding: 6px 12px;
@@ -505,12 +540,14 @@
   }
 
   .kind-chip.active {
-    background-color: #007AFF;
+    background-color: #007aff;
     color: #fff;
   }
 
   .sidebar-title {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
     font-size: 28px;
     font-weight: 700;
     color: #000;
@@ -519,8 +556,10 @@
   }
 
   .no-events-message {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    color: #8E8E93;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
+    color: #8e8e93;
     font-size: 16px;
     text-align: center;
     padding: 20px;
@@ -537,5 +576,4 @@
     animation: fadeIn 0.4s ease-out;
     transition: all 0.3s ease;
   }
-
 </style>

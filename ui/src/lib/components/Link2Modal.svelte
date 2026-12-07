@@ -1,9 +1,9 @@
 <script lang="ts">
   import { invalidateAll, preloadData, pushState } from "$app/navigation";
-  import { page } from "$app/stores";
+  import { page } from "$app/state";
   import type { Component, Snippet } from "svelte";
   import Alerts from "./Alerts.svelte";
-  import { metadata } from "$lib/metadata";
+  import { metadata } from "#lib/metadata";
 
   const {
     component,
@@ -35,18 +35,18 @@
   }
 
   $effect(() => {
-    if ($page.state.selected && dialog) {
+    if (page.state.selected && dialog) {
       dialog.showModal();
     }
   });
 </script>
 
-{#if $page.state.selected}
+{#if page.state.selected}
   <dialog bind:this={dialog} {onclose}>
     <button type="button" class="dismiss" onclick={onclose}>&times;</button>
     <Alerts />
     <h2>{$metadata.headline}</h2>
-    <svelte:component this={component} data={$page.state.selected} />
+    <svelte:component this={component} data={page.state.selected} />
   </dialog>
 {/if}
 

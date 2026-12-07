@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { kindFilters } from "$lib/stores/filters";
-  import { CATEGORIES } from "$lib/utils/categories";
-  import { parseDayString, toDayString } from "$lib/utils/dateUtils";
-  import { searchCities, type CityResult } from "$lib/utils/geocode";
-  import { kindLabel, kindPhrase } from "$lib/utils/kinds";
+  import { kindFilters } from "#lib/stores/filters";
+  import { CATEGORIES } from "#lib/utils/categories";
+  import { parseDayString, toDayString } from "#lib/utils/dateUtils";
+  import { searchCities, type CityResult } from "#lib/utils/geocode";
+  import { kindLabel, kindPhrase } from "#lib/utils/kinds";
   import { untrack } from "svelte";
   import { AROUND_RADIUS_KM, type FilterState } from "./filter-state.svelte";
 
@@ -42,9 +42,18 @@
     // A parametrized URL (?quoi=…) is a deep link, and restored filters are
     // a returning visit — both are past the demo's point
     const params = new URLSearchParams(untrack(() => location.search));
-    const touched = ["quoi", "quand", "ou", "range", "date", "day", "pin", "lat", "lng", "z"].some(
-      (param) => params.has(param),
-    );
+    const touched = [
+      "quoi",
+      "quand",
+      "ou",
+      "range",
+      "date",
+      "day",
+      "pin",
+      "lat",
+      "lng",
+      "z",
+    ].some((param) => params.has(param));
     if (touched || !untrack(() => filters.pristine)) return;
     // untrack: a later phrase change (a real pick) must not replay the demo
     const current = untrack(() => filters.whatPhrase);
@@ -64,13 +73,15 @@
     // the broadest invitation before the real phrase returns
     picks.push("n'importe quoi");
     for (const [step, phrase] of picks.entries()) {
-      demoTimers.push(setTimeout(() => (demoPhrase = phrase), step * DEMO_STEP_MS));
+      demoTimers.push(
+        setTimeout(() => (demoPhrase = phrase), step * DEMO_STEP_MS)
+      );
     }
     demoTimers.push(
       setTimeout(
         () => (demoPhrase = null),
-        picks.length * DEMO_STEP_MS + DEMO_HOLD_MS,
-      ),
+        picks.length * DEMO_STEP_MS + DEMO_HOLD_MS
+      )
     );
     return () => stopDemo();
   });
@@ -145,7 +156,7 @@
     if (!list || !target) return;
 
     const items = Array.from(
-      list.querySelectorAll<HTMLElement>("button, input[type='text']"),
+      list.querySelectorAll<HTMLElement>("button, input[type='text']")
     );
     const index = items.indexOf(target);
     if (index === -1) return;
@@ -170,18 +181,29 @@
         }}
       >
         <svg class="close-x" aria-hidden="true" viewBox="0 0 16 16" fill="none">
-          <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+          <path
+            d="M3 3l10 10M13 3L3 13"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+          />
         </svg>
         Fermer
       </button>
     </header>
 
-    <p class="prompt">{editorLabel[filters.openEditor]}<span class="logo-dot">&nbsp;:</span></p>
+    <p class="prompt">
+      {editorLabel[filters.openEditor]}<span class="logo-dot">&nbsp;:</span>
+    </p>
 
     <div class="editor-list">
       {#if filters.openEditor === "quoi"}
         {#if filters.pickedCategory}
-          <button type="button" class="back-btn" onclick={() => (filters.pickedCategoryId = null)}>
+          <button
+            type="button"
+            class="back-btn"
+            onclick={() => (filters.pickedCategoryId = null)}
+          >
             ← {filters.pickedCategory.name}
           </button>
           {#each filters.pickedCategory.kinds as kind, index}
@@ -242,7 +264,8 @@
           class:on={filters.dayMode}
           onclick={() => {
             filters.dayMode = true;
-            if (!filters.pickedDay) filters.pickedDay = parseDayString(filters.todayString);
+            if (!filters.pickedDay)
+              filters.pickedDay = parseDayString(filters.todayString);
           }}
         >
           <span class="option-rank">{rank(filters.rangeOptions.length)}</span>
@@ -254,13 +277,21 @@
             type="date"
             min={filters.todayString}
             max={filters.maxDayString}
-            value={filters.pickedDay ? toDayString(filters.pickedDay) : filters.todayString}
+            value={filters.pickedDay
+              ? toDayString(filters.pickedDay)
+              : filters.todayString}
             oninput={(event) => {
-              const parsed = parseDayString((event.target as HTMLInputElement).value);
+              const parsed = parseDayString(
+                (event.target as HTMLInputElement).value
+              );
               if (parsed) filters.pickDay(parsed);
             }}
           />
-          <button type="button" class="option notice" onclick={() => filters.pickDay(null)}>
+          <button
+            type="button"
+            class="option notice"
+            onclick={() => filters.pickDay(null)}
+          >
             Effacer la date
           </button>
         {/if}
@@ -300,9 +331,9 @@
           <button type="button" class="option" onclick={() => pickResult(city)}>
             <span class="option-rank">{rank(index)}</span>
             {city.name}
-            <span class="option-sub"
-              >{city.admin ? `${city.admin} · ` : ""}{city.country}</span
-            >
+            <span class="option-sub">
+              {city.admin ? `${city.admin} · ` : ""}{city.country}
+            </span>
           </button>
         {/each}
       {/if}

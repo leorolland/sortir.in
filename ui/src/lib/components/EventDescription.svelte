@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { getRelativeTimeDisplay } from "$lib/utils/dateUtils";
-  import type { EventsResponse } from "$lib/pocketbase/generated-types";
+  import { getRelativeTimeDisplay } from "#lib/utils/dateUtils";
+  import type { EventsResponse } from "#lib/pocketbase/generated-types";
 
   // Event to display
   export let event: EventsResponse;
@@ -49,19 +49,19 @@
    */
   function getCurrencySymbol(currencyCode: string): string {
     const currencyMap: Record<string, string> = {
-      'EUR': '€',
-      'USD': '$',
-      'GBP': '£',
-      'JPY': '¥',
-      'CAD': 'C$',
-      'AUD': 'A$',
-      'CHF': 'CHF',
-      'CNY': '¥',
-      'RUB': '₽',
-      'INR': '₹',
-      'BRL': 'R$',
-      'KRW': '₩',
-      'MXN': 'Mex$'
+      EUR: "€",
+      USD: "$",
+      GBP: "£",
+      JPY: "¥",
+      CAD: "C$",
+      AUD: "A$",
+      CHF: "CHF",
+      CNY: "¥",
+      RUB: "₽",
+      INR: "₹",
+      BRL: "R$",
+      KRW: "₩",
+      MXN: "Mex$",
     };
 
     return currencyMap[currencyCode] || currencyCode;
@@ -79,15 +79,17 @@
     </div>
   {/if}
 
-
-
   {#if event.img}
     <div class="event-image">
       <img decoding="async" loading="lazy" src={event.img} alt={event.name} />
     </div>
   {/if}
   <div class="event-info">
-    <div class="status {statusClass}">{#if statusClass === "status-ongoing"}<span class="status-dot">🔴</span>{/if}{timeStatus}</div>
+    <div class="status {statusClass}">
+      {#if statusClass === "status-ongoing"}<span class="status-dot">
+          🔴
+        </span>{/if}{timeStatus}
+    </div>
     {#if event.price !== undefined && event.price_currency}
       <a
         href={event.source}
@@ -95,13 +97,11 @@
         rel="noopener noreferrer"
         class="event-price"
       >
-        {Number.isInteger(event.price) ? event.price : event.price.toFixed(2)} {getCurrencySymbol(event.price_currency)}
+        {Number.isInteger(event.price) ? event.price : event.price.toFixed(2)}
+        {getCurrencySymbol(event.price_currency)}
       </a>
     {/if}
   </div>
-
-
-
 
   <div class="event-actions">
     <a
@@ -227,7 +227,9 @@
     border-radius: 4px;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 0.2s, transform 0.1s;
+    transition:
+      background-color 0.2s,
+      transform 0.1s;
     display: inline-block;
     white-space: nowrap;
   }

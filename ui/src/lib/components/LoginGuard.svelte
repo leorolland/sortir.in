@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { authModel, client } from "$lib/pocketbase";
+  import { authModel, client } from "#lib/pocketbase";
   import type { Snippet } from "svelte";
   import type { BaseAuthStore } from "pocketbase";
   const {

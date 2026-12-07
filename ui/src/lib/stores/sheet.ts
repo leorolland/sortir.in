@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { writable } from "svelte/store";
 
 /**
  * Detent of the mobile bottom sheet (pin popup on touch devices). Movement
@@ -10,6 +10,6 @@ import { writable } from 'svelte/store';
  * - peek: collapsed to its title bar (after the user pans the map),
  *   so the map takes most of the screen and the pin stays reachable
  */
-export type SheetPosition = 'normal' | 'expanded' | 'peek';
+export type SheetPosition = "normal" | "expanded" | "peek";
 
-export const sheetState = writable<SheetPosition>('normal');
+export const sheetState = writable<SheetPosition>("normal");

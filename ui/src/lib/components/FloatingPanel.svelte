@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import type { Snippet } from "svelte";
 
   /**
    * Reusable component for floating panels with blur effect and scrollable content
@@ -15,9 +15,9 @@
     compact = false,
     withAnimation = false,
     scrollable = false,
-    className = '',
+    className = "",
     children,
-    chrome
+    chrome,
   }: {
     compact?: boolean;
     withAnimation?: boolean;
@@ -28,7 +28,11 @@
   } = $props();
 </script>
 
-<div class="floating-panel {compact ? 'compact' : ''} {withAnimation ? 'with-animation' : ''} {scrollable ? 'scrollable' : ''} {className}">
+<div
+  class="floating-panel {compact ? 'compact' : ''} {withAnimation
+    ? 'with-animation'
+    : ''} {scrollable ? 'scrollable' : ''} {className}"
+>
   <div class="floating-panel-content">
     {@render children?.()}
   </div>
@@ -46,11 +50,15 @@
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
     border-radius: 24px;
     overflow: hidden;
-    transition: transform 100ms ease, opacity 200ms ease;
+    transition:
+      transform 100ms ease,
+      opacity 200ms ease;
     display: flex;
     flex-direction: column;
     color: #4f4f4f;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
   }
 
   .floating-panel.scrollable {

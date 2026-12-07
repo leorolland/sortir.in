@@ -1,11 +1,11 @@
 <script lang="ts">
-  import FilterTray from "$lib/components/filters/FilterTray.svelte";
-  import { kindFilters } from "$lib/stores/filters";
-  import { KIND_LABELS, kindLabel } from "$lib/utils/kinds";
-  import { DateRange } from "$lib/utils/dateUtils";
-  import { shortPlaceTitle } from "$lib/utils/placeTitle";
+  import FilterTray from "#lib/components/filters/FilterTray.svelte";
+  import { kindFilters } from "#lib/stores/filters";
+  import { KIND_LABELS, kindLabel } from "#lib/utils/kinds";
+  import { DateRange } from "#lib/utils/dateUtils";
+  import { shortPlaceTitle } from "#lib/utils/placeTitle";
   import { createLandingState, type ProgramRow } from "./landing-state.svelte";
-  import { boundsFor } from "$lib/components/filters/filter-state.svelte";
+  import { boundsFor } from "#lib/components/filters/filter-state.svelte";
   import { cubicOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
   import { slide } from "svelte/transition";
@@ -22,7 +22,11 @@
   let menuOpen = $state(false);
   const onWindowPointerDown = (event: PointerEvent) => {
     if (!menuOpen) return;
-    if (!(event.target instanceof Element) || !event.target.closest(".field-foot")) menuOpen = false;
+    if (
+      !(event.target instanceof Element) ||
+      !event.target.closest(".field-foot")
+    )
+      menuOpen = false;
   };
 
   // The roll repaints one text line per frame; cap the paint at ~30fps —
@@ -85,7 +89,7 @@
   function detailDuration(begin: string, end: string): string {
     const mins = Math.max(
       0,
-      Math.round((new Date(end).getTime() - new Date(begin).getTime()) / 60000),
+      Math.round((new Date(end).getTime() - new Date(begin).getTime()) / 60000)
     );
     if (mins < 60) return `${mins} min`;
     const h = Math.floor(mins / 60);
@@ -96,7 +100,9 @@
   function detailPrice(event: ProgramRow): string | null {
     if (event.price === null || event.price === undefined) return null;
     if (event.price === 0) return "Gratuit";
-    return event.price_currency ? `${event.price} ${event.price_currency}` : `${event.price}`;
+    return event.price_currency
+      ? `${event.price} ${event.price_currency}`
+      : `${event.price}`;
   }
 
   function sourceDomain(url: string | null | undefined): string | null {
@@ -119,7 +125,13 @@
   let chunkLoading = $state(false);
 
   $effect(() => {
-    const nextKey = JSON.stringify([g.where, $kindFilters, g.range, g.dayMode, g.pickedDay]);
+    const nextKey = JSON.stringify([
+      g.where,
+      $kindFilters,
+      g.range,
+      g.dayMode,
+      g.pickedDay,
+    ]);
     if (nextKey === resetKey) return;
     resetKey = nextKey;
     programController?.abort();
@@ -156,7 +168,7 @@
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) loadNextChunk();
       },
-      { rootMargin: "600px 0px" },
+      { rootMargin: "600px 0px" }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
@@ -192,7 +204,9 @@
       seen.add(event.id);
       merged.push(event);
     }
-    merged.sort((a, b) => new Date(a.begin).getTime() - new Date(b.begin).getTime());
+    merged.sort(
+      (a, b) => new Date(a.begin).getTime() - new Date(b.begin).getTime()
+    );
     return merged.map((event, i) => ({
       ...event,
       delay: i < REVEAL_MAX ? i * REVEAL_STAGGER_MS : 0,
@@ -209,9 +223,15 @@
   };
 
   // Category names pluralize naively; a few are invariable in French
-  const INVARIABLE_KINDS = new Set(["Bien-être", "Solidarité", "Food & boissons"]);
+  const INVARIABLE_KINDS = new Set([
+    "Bien-être",
+    "Solidarité",
+    "Food & boissons",
+  ]);
   const kindSingular = (label: string): string =>
-    INVARIABLE_KINDS.has(label) || !label.endsWith("s") ? label : label.slice(0, -1);
+    INVARIABLE_KINDS.has(label) || !label.endsWith("s")
+      ? label
+      : label.slice(0, -1);
   const kindPlural = (label: string): string =>
     INVARIABLE_KINDS.has(label) || label.endsWith("s") ? label : `${label}s`;
 
@@ -257,11 +277,18 @@
       const key = PARIS_DAY_KEY.format(new Date(event.begin));
       let group = byKey.get(key);
       if (!group) {
-        const prefix = key === todayKey ? "Aujourd'hui · " : key === tomorrowKey ? "Demain · " : "";
+        const prefix =
+          key === todayKey
+            ? "Aujourd'hui · "
+            : key === tomorrowKey
+              ? "Demain · "
+              : "";
         group = {
           key,
           num: key.slice(8),
-          label: (prefix + PARIS_DAY_LABEL.format(new Date(`${key}T12:00:00Z`))).toUpperCase(),
+          label: (
+            prefix + PARIS_DAY_LABEL.format(new Date(`${key}T12:00:00Z`))
+          ).toUpperCase(),
           events: [],
           hidden: [],
         };
@@ -274,7 +301,10 @@
     // revealed — their rows are in the list, the button is gone
     for (const group of groups) {
       group.hidden = (g.program?.hidden ?? [])
-        .filter((entry) => entry.day === group.key && !revealed[`${group.key}|${entry.kind}`])
+        .filter(
+          (entry) =>
+            entry.day === group.key && !revealed[`${group.key}|${entry.kind}`]
+        )
         .map((entry) => ({ kind: entry.kind, count: entry.count }));
     }
     return groups;
@@ -394,7 +424,10 @@
     const v = previewView;
     const pad = v.w * 0.06;
     const inView = (p: { x: number; y: number }) =>
-      p.x > v.x + pad && p.x < v.x + v.w - pad && p.y > v.y + pad && p.y < v.y + v.h - pad;
+      p.x > v.x + pad &&
+      p.x < v.x + v.w - pad &&
+      p.y > v.y + pad &&
+      p.y < v.y + v.h - pad;
     const pool = [
       ...(previewUrban?.placesMinor ?? []).map((p) => ({ ...p, minor: true })),
       ...previewLand.places.map((p) => ({ ...p, minor: false })),
@@ -403,7 +436,13 @@
     const labels = pool.slice(0, 3);
     const where = g.where;
     if (where.type === "city" && !labels.some((l) => l.n === where.name)) {
-      labels.unshift({ x: where.lon, y: mercY(where.lat), n: where.name, r: 0, minor: false });
+      labels.unshift({
+        x: where.lon,
+        y: mercY(where.lat),
+        n: where.name,
+        r: 0,
+        minor: false,
+      });
       if (labels.length > 3) labels.length = 3;
     }
     return labels;
@@ -420,7 +459,13 @@
 <div class="poster">
   <main class="page">
     <h1 class="logo">
-      <a href="/" onclick={(e) => { e.preventDefault(); g.resetFilters(); }}>
+      <a
+        href="/"
+        onclick={(e) => {
+          e.preventDefault();
+          g.resetFilters();
+        }}
+      >
         <svg class="logo-mark" viewBox="0 0 512 512" aria-hidden="true">
           <rect width="512" height="512" fill="#e30613" />
           <path d="M0 96 L316 256 L0 416 Z" fill="#fff" />
@@ -433,17 +478,23 @@
     {#if allRows.length > 0}
       <section class="program" id="program" aria-label="Résultats">
         <p class="program-title">
-          <span class="program-count">{g.countFailed ? "—" : countDisplay}</span>
+          <span class="program-count">
+            {g.countFailed ? "—" : countDisplay}
+          </span>
           résultats
           {#if g.durationMs !== null}
-            <span class="program-duration">en {g.durationMs} millisecondes</span>
+            <span class="program-duration">
+              en {g.durationMs} millisecondes
+            </span>
           {/if}
         </p>
         {#each dayGroups as group (group.key)}
           <header class="day-head">
             <span class="day-num" aria-hidden="true">{group.num}</span>
             <span class="day-label">{group.label}</span>
-            <span class="day-count">{group.events.length + totalHidden(group)}</span>
+            <span class="day-count">
+              {group.events.length + totalHidden(group)}
+            </span>
           </header>
           {#each group.events as event, i (event.id)}
             <button
@@ -457,7 +508,11 @@
             >
               <span class="event-time">{fullTime(event.begin)}</span>
               <span class="event-name">
-                {event.name}{#if showKindColumn}<span class="event-kind">{kindMark(event.kind)}</span>{/if}{#if event.place}<span class="event-place-inline">— {shortPlaceTitle(event.place)}</span>{/if}
+                {event.name}{#if showKindColumn}<span class="event-kind">
+                    {kindMark(event.kind)}
+                  </span>{/if}{#if event.place}<span class="event-place-inline">
+                    — {shortPlaceTitle(event.place)}
+                  </span>{/if}
               </span>
               {#if event.place}
                 <span class="event-place">{shortPlaceTitle(event.place)}</span>
@@ -482,7 +537,10 @@
                 {/if}
                 {#if KIND_LABELS[event.kind] || detailPrice(event)}
                   <p class="detail-kicker">
-                    {#if KIND_LABELS[event.kind]}{kindLabel(event.kind)}{/if}{#if detailPrice(event)} · {detailPrice(event)}{/if}
+                    {#if KIND_LABELS[event.kind]}{kindLabel(
+                        event.kind
+                      )}{/if}{#if detailPrice(event)}
+                      · {detailPrice(event)}{/if}
                   </p>
                 {/if}
                 <p class="detail-title">{event.name}</p>
@@ -490,7 +548,10 @@
                   {#if event.place}
                     <div class="detail-cell detail-cell-wide">
                       <dt>Lieu</dt>
-                      <dd>{event.place}{#if event.address}<br />{event.address}{/if}</dd>
+                      <dd>
+                        {event.place}{#if event.address}<br
+                          />{event.address}{/if}
+                      </dd>
                     </div>
                   {/if}
                   <div class="detail-cell">
@@ -500,7 +561,12 @@
                   {#if detailTimes(event.begin, event.end)}
                     <div class="detail-cell">
                       <dt>Horaires</dt>
-                      <dd>{detailTimes(event.begin, event.end)} · {detailDuration(event.begin, event.end)}</dd>
+                      <dd>
+                        {detailTimes(event.begin, event.end)} · {detailDuration(
+                          event.begin,
+                          event.end
+                        )}
+                      </dd>
                     </div>
                   {/if}
                 </dl>
@@ -512,8 +578,17 @@
                     rel="noopener noreferrer"
                   >
                     <span>{sourceDomain(event.source)}</span>
-                    <svg class="detail-arrow" aria-hidden="true" viewBox="-1 -1 19 17" fill="none">
-                      <path d="M2 13L15 3M9 3h6v6" stroke="currentColor" stroke-width="2.5" />
+                    <svg
+                      class="detail-arrow"
+                      aria-hidden="true"
+                      viewBox="-1 -1 19 17"
+                      fill="none"
+                    >
+                      <path
+                        d="M2 13L15 3M9 3h6v6"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                      />
                     </svg>
                   </a>
                 {/if}
@@ -554,29 +629,46 @@
         </header>
         <div class="empty">
           <p class="empty-body">
-            Aucun événement ne correspond à <strong>« {g.whatPhrase}, {g.whenPhrase}, {g.wherePhrase} »</strong>.
+            Aucun événement ne correspond à <strong>
+              « {g.whatPhrase}, {g.whenPhrase}, {g.wherePhrase} »
+            </strong>.
           </p>
           {#if canRelaxRange || $kindFilters.length > 0 || g.where.type !== "france"}
             <p class="empty-hint">Élargir :</p>
             <p class="empty-actions">
               {#if $kindFilters.length > 0}
-                <button type="button" class="empty-chip" onclick={() => g.pickEverything()}>
+                <button
+                  type="button"
+                  class="empty-chip"
+                  onclick={() => g.pickEverything()}
+                >
                   n'importe quoi
                 </button>
               {/if}
               {#if canRelaxRange}
-                <button type="button" class="empty-chip" onclick={() => g.pickRange(DateRange.THIS_WEEK)}>
+                <button
+                  type="button"
+                  class="empty-chip"
+                  onclick={() => g.pickRange(DateRange.THIS_WEEK)}
+                >
                   cette semaine
                 </button>
               {/if}
               {#if g.where.type !== "france"}
-                <button type="button" class="empty-chip" onclick={() => g.pickFrance()}>
+                <button
+                  type="button"
+                  class="empty-chip"
+                  onclick={() => g.pickFrance()}
+                >
                   toute la France
                 </button>
               {/if}
             </p>
           {:else}
-            <p class="empty-hint">Revenez plus tard : de nouveaux événements sont collectés chaque jour.</p>
+            <p class="empty-hint">
+              Revenez plus tard : de nouveaux événements sont collectés chaque
+              jour.
+            </p>
           {/if}
         </div>
       </section>
@@ -586,7 +678,14 @@
 
   <div class="field">
     <!-- stretched link: the whole card navigates to the map; the foot paints above it -->
-    <a class="field-link" href={g.mapUrl} data-sveltekit-reload tabindex="-1" aria-hidden="true" draggable="false"></a>
+    <a
+      class="field-link"
+      href={g.mapUrl}
+      data-sveltekit-reload
+      tabindex="-1"
+      aria-hidden="true"
+      draggable="false"
+    ></a>
     <div class="preview" aria-hidden="true">
       {#if previewLand}
         <svg
@@ -602,20 +701,38 @@
           {/each}
           {#if previewView.w < 6 && previewUrban}
             {#each previewUrban.lakes as d}
-              <path class="preview-lake" {d} vector-effect="non-scaling-stroke" />
+              <path
+                class="preview-lake"
+                {d}
+                vector-effect="non-scaling-stroke"
+              />
             {/each}
           {/if}
           {#if previewUrban}
             {#each previewUrban.rivers as d}
-              <path class="preview-river" {d} vector-effect="non-scaling-stroke" />
+              <path
+                class="preview-river"
+                {d}
+                vector-effect="non-scaling-stroke"
+              />
             {/each}
           {:else}
             {#each previewLand.rivers as d}
-              <path class="preview-river" {d} vector-effect="non-scaling-stroke" />
+              <path
+                class="preview-river"
+                {d}
+                vector-effect="non-scaling-stroke"
+              />
             {/each}
           {/if}
           {#each previewDots as dot (dot.id)}
-            <circle class="preview-dot" cx={dot.cx} cy={dot.cy} r={dot.r} vector-effect="non-scaling-stroke"></circle>
+            <circle
+              class="preview-dot"
+              cx={dot.cx}
+              cy={dot.cy}
+              r={dot.r}
+              vector-effect="non-scaling-stroke"
+            ></circle>
           {/each}
           {#each previewLabels as p}
             <text
@@ -623,32 +740,50 @@
               class:preview-city-min={p.minor}
               x={p.x}
               y={p.y}
-              font-size={p.minor ? previewView.w * 0.032 : previewView.w * 0.045}
-            >{p.n}</text>
+              font-size={p.minor
+                ? previewView.w * 0.032
+                : previewView.w * 0.045}
+            >
+              {p.n}
+            </text>
           {/each}
         </svg>
       {/if}
     </div>
     <div class="field-plate">
-      <p class="field-count">{g.count !== null && !g.countFailed ? g.count : "—"}</p>
+      <p class="field-count">
+        {g.count !== null && !g.countFailed ? g.count : "—"}
+      </p>
       <p class="field-legend">Événements</p>
     </div>
     <div class="field-foot">
       {#if menuOpen}
         <nav class="field-menu" id="field-menu" aria-label="Autres pages">
-          <a href="/villes/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
+          <a
+            href="/villes/"
+            data-sveltekit-reload
+            onclick={() => (menuOpen = false)}
+          >
             <span>Toutes les villes</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
           </a>
-          <a href="/stats/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
+          <a
+            href="/stats/"
+            data-sveltekit-reload
+            onclick={() => (menuOpen = false)}
+          >
             <span>Statistiques</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
           </a>
-          <a href="/a-propos/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
+          <a
+            href="/a-propos/"
+            data-sveltekit-reload
+            onclick={() => (menuOpen = false)}
+          >
             <span>À propos</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
@@ -674,11 +809,22 @@
         aria-label="Autres pages"
         onclick={() => (menuOpen = !menuOpen)}
       >
-        <svg class="field-toggle-tri" class:open={menuOpen} aria-hidden="true" viewBox="0 96 316 320">
+        <svg
+          class="field-toggle-tri"
+          class:open={menuOpen}
+          aria-hidden="true"
+          viewBox="0 96 316 320"
+        >
           <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
         </svg>
       </button>
-      <a class="field-cta" href={g.mapUrl} data-sveltekit-reload aria-label="Voir la carte" draggable="false">
+      <a
+        class="field-cta"
+        href={g.mapUrl}
+        data-sveltekit-reload
+        aria-label="Voir la carte"
+        draggable="false"
+      >
         <span>Voir la carte</span>
         <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
           <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
@@ -1245,7 +1391,9 @@
     font-weight: 900;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    transition: background-color 100ms ease, color 100ms ease;
+    transition:
+      background-color 100ms ease,
+      color 100ms ease;
   }
 
   .field:hover:not(:has(.field-toggle:hover, .field-menu a:hover)) .field-cta {
@@ -1398,7 +1546,8 @@
        keeps it flat — the press state lives on the banner itself. Same
        selector as the desktop rule: its :has() guard out-specifies a
        bare .field:hover .field-cta */
-    .field:hover:not(:has(.field-toggle:hover, .field-menu a:hover)) .field-cta {
+    .field:hover:not(:has(.field-toggle:hover, .field-menu a:hover))
+      .field-cta {
       background: none;
       color: #fff;
     }

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { type Writable } from 'svelte/store';
-  import FloatingPanel from './FloatingPanel.svelte';
-  import { onMount } from 'svelte';
+  import { type Writable } from "svelte/store";
+  import FloatingPanel from "./FloatingPanel.svelte";
+  import { onMount } from "svelte";
 
   // Date range options
-  import { DateRange } from '$lib/utils/dateUtils';
+  import { DateRange } from "#lib/utils/dateUtils";
 
   // Accept the selected date range as a prop
   export let selectedDateRange: Writable<DateRange>;
@@ -21,15 +21,15 @@
     const now = new Date();
     const hour = now.getHours();
     // "Ce soir" between 16h and 4h
-    return (hour >= 16 || hour < 4) ? "Ce soir" : "Aujourd'hui";
+    return hour >= 16 || hour < 4 ? "Ce soir" : "Aujourd'hui";
   }
 
   let todayLabel = getTodayLabel();
 
-  const dayChipFormatter = new Intl.DateTimeFormat('fr-FR', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short'
+  const dayChipFormatter = new Intl.DateTimeFormat("fr-FR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
   });
 
   $: dayChipLabel = selectedDay
@@ -63,7 +63,8 @@
       <div class="separator"></div>
       <button
         class="date-range-option"
-        class:active={!selectedDay && $selectedDateRange === DateRange.THIS_WEEK}
+        class:active={!selectedDay &&
+          $selectedDateRange === DateRange.THIS_WEEK}
         on:click={() => onPickRange(DateRange.THIS_WEEK)}
       >
         Cette semaine

@@ -12,7 +12,9 @@ function loadInitial(): string[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((k) => typeof k === "string")
+      : [];
   } catch {
     return [];
   }

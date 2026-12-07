@@ -1,24 +1,23 @@
 <script lang="ts">
   import "../app.scss";
-  import { base } from "$app/paths";
-  import { page } from "$app/stores";
-  import Alerts, { hasAlerts } from "$lib/components/Alerts.svelte";
-  import InstallPrompt from "$lib/components/InstallPrompt.svelte";
-  import { metadata } from "$lib/metadata";
+  import { page } from "$app/state";
+  import Alerts, { hasAlerts } from "#lib/components/Alerts.svelte";
+  import InstallPrompt from "#lib/components/InstallPrompt.svelte";
+  import { metadata } from "#lib/metadata";
   const { data, children } = $props();
   const config = $derived(data.config ?? {});
   // a page load can override the layout title with a `title` key (a-propos)
-  const pageTitle = $derived($page.data.title ?? $metadata.title);
+  const pageTitle = $derived(page.data.title ?? $metadata.title);
 
   $effect(() => {
-    if ($page.error) {
-      $metadata.title = $page.error.message;
+    if (page.error) {
+      $metadata.title = page.error.message;
     }
   });
 </script>
 
 <svelte:head>
-  <title>{pageTitle}{config.site?.name ? ` | ${config.site.name}` : ''}</title>
+  <title>{pageTitle}{config.site?.name ? ` | ${config.site.name}` : ""}</title>
 </svelte:head>
 
 <!-- Rendered only when alerts exist: a transparent fixed overlay at the top
@@ -35,7 +34,6 @@
 <InstallPrompt />
 
 <style lang="scss">
-
   .alerts-container {
     position: fixed;
     top: 0;

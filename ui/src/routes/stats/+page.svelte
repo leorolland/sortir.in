@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { metadata } from "$lib/metadata.js";
-  import { client } from "$lib/pocketbase";
-  import { KIND_LABELS } from "$lib/utils/kinds";
-  import { formatDateForFilter } from "$lib/utils/dateUtils";
+  import { metadata } from "#lib/metadata.js";
+  import { client } from "#lib/pocketbase";
+  import { KIND_LABELS } from "#lib/utils/kinds";
+  import { formatDateForFilter } from "#lib/utils/dateUtils";
   import { Tween } from "svelte/motion";
   import { cubicOut } from "svelte/easing";
 
@@ -12,7 +12,12 @@
   });
 
   type KindStat = { kind: string; label: string; count: number };
-  type RunRow = { created: string; city: string; events: number; sources: Record<string, number> | null };
+  type RunRow = {
+    created: string;
+    city: string;
+    events: number;
+    sources: Record<string, number> | null;
+  };
   type Counted = { label: string; count: number; href?: string };
   type Collecte = {
     when: Date;
@@ -25,10 +30,18 @@
   };
 
   const nf = new Intl.NumberFormat("fr-FR");
-  const hourFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  const dotFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const hourFmt = new Intl.DateTimeFormat("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const dotFmt = new Intl.DateTimeFormat("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
   const dot = (date: Date): string => dotFmt.format(date).replaceAll("/", ".");
-  const num = (value: number | null): string => (value === null ? "—" : nf.format(value));
+  const num = (value: number | null): string =>
+    value === null ? "—" : nf.format(value);
 
   const edition = dot(new Date());
 
@@ -43,11 +56,16 @@
   let failed = $state(false);
 
   const since = (date: Date): string => {
-    const mins = Math.max(0, Math.round((Date.now() - date.getTime()) / 60_000));
+    const mins = Math.max(
+      0,
+      Math.round((Date.now() - date.getTime()) / 60_000)
+    );
     if (mins < 60) return `il y a ${mins} min`;
     const hours = Math.floor(mins / 60);
     const rest = mins % 60;
-    return rest === 0 ? `il y a ${hours} h` : `il y a ${hours} h ${String(rest).padStart(2, "0")}`;
+    return rest === 0
+      ? `il y a ${hours} h`
+      : `il y a ${hours} h ${String(rest).padStart(2, "0")}`;
   };
 
   $effect(() => {
@@ -64,19 +82,29 @@
         const weekEnd = new Date(now.getTime() + 7 * 24 * 3_600_000);
         const count = (filter?: string, sort?: string) =>
           guard(
-            client
-              .collection("events")
-              .getList(1, 1, { skipTotal: false, requestKey: null, filter, sort }) as Promise<{ totalItems: number; items: { begin: string }[] }>,
+            client.collection("events").getList(1, 1, {
+              skipTotal: false,
+              requestKey: null,
+              filter,
+              sort,
+            }) as Promise<{ totalItems: number; items: { begin: string }[] }>
           );
 
-        const [totalRes, weekRes, imgRes, firstRes, lastRes, runsRes] = await Promise.all([
-          count(),
-          count(`(begin<='${formatDateForFilter(weekEnd)}'&&end>='${formatDateForFilter(now)}')`),
-          count("img!=''"),
-          count(undefined, "begin"),
-          count(undefined, "-begin"),
-          guard(client.collection("collect_runs").getList(1, 500, { sort: "-created", requestKey: null })),
-        ]);
+        const [totalRes, weekRes, imgRes, firstRes, lastRes, runsRes] =
+          await Promise.all([
+            count(),
+            count(
+              `(begin<='${formatDateForFilter(weekEnd)}'&&end>='${formatDateForFilter(now)}')`
+            ),
+            count("img!=''"),
+            count(undefined, "begin"),
+            count(undefined, "-begin"),
+            guard(
+              client
+                .collection("collect_runs")
+                .getList(1, 500, { sort: "-created", requestKey: null })
+            ),
+          ]);
 
         total = totalRes.totalItems;
         totalRoll.target = total;
@@ -89,22 +117,31 @@
           Object.entries(KIND_LABELS).map(async ([kind, label]) => {
             const res = await guard(count(`kind='${kind}'`));
             return { kind, label, count: res.totalItems } satisfies KindStat;
-          }),
+          })
         );
         if (stale) return;
-        kindStats = kinds.filter((entry) => entry.count > 0).sort((a, b) => b.count - a.count);
+        kindStats = kinds
+          .filter((entry) => entry.count > 0)
+          .sort((a, b) => b.count - a.count);
 
         const runs = runsRes.items as unknown as RunRow[];
         if (runs.length === 0) return;
         const latest = new Date(runs[0].created);
-        const batch = runs.filter((run) => new Date(run.created).getTime() >= latest.getTime() - 12 * 3_600_000);
+        const batch = runs.filter(
+          (run) =>
+            new Date(run.created).getTime() >= latest.getTime() - 12 * 3_600_000
+        );
 
         const cities = new Map<string, number>();
         const sources = new Map<string, number>();
         let sum = 0;
         for (const run of batch) {
           sum += run.events ?? 0;
-          if (run.city) cities.set(run.city, (cities.get(run.city) ?? 0) + (run.events ?? 0));
+          if (run.city)
+            cities.set(
+              run.city,
+              (cities.get(run.city) ?? 0) + (run.events ?? 0)
+            );
           for (const [source, count] of Object.entries(run.sources ?? {})) {
             sources.set(source, (sources.get(source) ?? 0) + count);
           }
@@ -114,12 +151,25 @@
           when: latest,
           total: sum,
           cityCount: cities.size,
-          cityCounts: [...cities].map(([city, count]) => ({ label: city, count })).sort((a, b) => b.count - a.count),
-          sourceCounts: [...sources]
-            .map(([source, count]) => ({ label: source, count, href: `https://${source}` }))
+          cityCounts: [...cities]
+            .map(([city, count]) => ({ label: city, count }))
             .sort((a, b) => b.count - a.count),
-          spanMinutes: Math.round((latest.getTime() - first.getTime()) / 60_000),
-          nextInHours: Math.max(0, Math.round((latest.getTime() + 12 * 3_600_000 - Date.now()) / 3_600_000)),
+          sourceCounts: [...sources]
+            .map(([source, count]) => ({
+              label: source,
+              count,
+              href: `https://${source}`,
+            }))
+            .sort((a, b) => b.count - a.count),
+          spanMinutes: Math.round(
+            (latest.getTime() - first.getTime()) / 60_000
+          ),
+          nextInHours: Math.max(
+            0,
+            Math.round(
+              (latest.getTime() + 12 * 3_600_000 - Date.now()) / 3_600_000
+            )
+          ),
         };
       } catch (error) {
         if ((error as Error)?.name !== "AbortError") failed = true;
@@ -131,7 +181,8 @@
     };
   });
 
-  const podiumHeight = (count: number, max: number): number => 44 + Math.round((count / Math.max(max, 1)) * 128);
+  const podiumHeight = (count: number, max: number): number =>
+    44 + Math.round((count / Math.max(max, 1)) * 128);
 </script>
 
 <svelte:head>
@@ -150,7 +201,9 @@
     </header>
 
     <div class="hero">
-      <div class="hero-count">{total === null ? "—" : nf.format(Math.round(totalRoll.current))}</div>
+      <div class="hero-count">
+        {total === null ? "—" : nf.format(Math.round(totalRoll.current))}
+      </div>
       <div class="hero-meta">
         <span class="label">événements</span>
         <span class="label">à l'affiche en france</span>
@@ -162,7 +215,9 @@
 
     <div class="section-head">
       <span class="section-title">par catégorie</span>
-      <span class="section-count">{kindStats.length > 0 ? `${kindStats.length} catégories` : ""}</span>
+      <span class="section-count">
+        {kindStats.length > 0 ? `${kindStats.length} catégories` : ""}
+      </span>
     </div>
     {#if kindStats.length > 0}
       {@render podium(kindStats.slice(0, 3), true)}
@@ -184,7 +239,9 @@
         <span class="fact-label">avec affiche</span>
       </div>
       <div class="fact">
-        <span class="fact-num">{collecte ? String(collecte.sourceCounts.length) : "—"}</span>
+        <span class="fact-num">
+          {collecte ? String(collecte.sourceCounts.length) : "—"}
+        </span>
         <span class="fact-label">sources actives</span>
       </div>
     </div>
@@ -224,7 +281,11 @@
           <span class="fact-label">villes approvisionnées</span>
         </div>
         <div class="fact">
-          <span class="fact-num">{collecte.spanMinutes === null ? "—" : `~${collecte.spanMinutes} min`}</span>
+          <span class="fact-num">
+            {collecte.spanMinutes === null
+              ? "—"
+              : `~${collecte.spanMinutes} min`}
+          </span>
           <span class="fact-label">durée du cycle</span>
         </div>
       </div>
@@ -232,7 +293,9 @@
       {#if collecte.sourceCounts.length > 0}
         <div class="section-head">
           <span class="section-title">par source</span>
-          <span class="section-count">{collecte.sourceCounts.length} sources</span>
+          <span class="section-count">
+            {collecte.sourceCounts.length} sources
+          </span>
         </div>
         {@render podium(collecte.sourceCounts.slice(0, 3), false)}
         {#if collecte.sourceCounts.length > 3}
@@ -249,7 +312,9 @@
       {/if}
 
       <footer class="sheet-foot">
-        <span>prochaine collecte dans ~{collecte.nextInHours} h (toutes les 12 h)</span>
+        <span>
+          prochaine collecte dans ~{collecte.nextInHours} h (toutes les 12 h)
+        </span>
         <span>2 / 2</span>
       </footer>
     {:else if failed}
@@ -271,7 +336,10 @@
           <span class="label">dernière collecte</span>
         </div>
       </div>
-      <p class="pending">première collecte en cours — ce journal se remplit au prochain cycle (toutes les 12 h).</p>
+      <p class="pending">
+        première collecte en cours — ce journal se remplit au prochain cycle
+        (toutes les 12 h).
+      </p>
       <footer class="sheet-foot">
         <span>toutes les 12 h</span>
         <span>2 / 2</span>
@@ -279,7 +347,10 @@
     {/if}
   </article>
 
-  <p class="colophon">affiches composées en direct depuis les données publiques de sortir.in — api/pins &amp; api/collections</p>
+  <p class="colophon">
+    affiches composées en direct depuis les données publiques de sortir.in —
+    api/pins &amp; api/collections
+  </p>
 </div>
 
 {#snippet podium(items: Counted[], accent: boolean)}
@@ -288,11 +359,21 @@
     {#each items as item, i (item.label)}
       <div class="podium-step" class:accent={accent && i === 0}>
         <div class="podium-count">{nf.format(item.count)}</div>
-        <div class="podium-block" style="height: {podiumHeight(item.count, max)}px"></div>
+        <div
+          class="podium-block"
+          style="height: {podiumHeight(item.count, max)}px"
+        ></div>
         <div class="podium-rank">nº {String(i + 1).padStart(2, "0")}</div>
         <div class="podium-label">
           {#if item.href}
-            <a class="counted-link" href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>
+            <a
+              class="counted-link"
+              href={item.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {item.label}
+            </a>
           {:else}
             {item.label}
           {/if}
@@ -307,15 +388,26 @@
   <div class="ranking">
     {#each items as item, i (item.label)}
       <div class="ranking-row">
-        <span class="ranking-rank">{String(startRank + i + 1).padStart(2, "0")}</span>
+        <span class="ranking-rank">
+          {String(startRank + i + 1).padStart(2, "0")}
+        </span>
         <span class="ranking-label">
           {#if item.href}
-            <a class="counted-link" href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>
+            <a
+              class="counted-link"
+              href={item.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {item.label}
+            </a>
           {:else}
             {item.label}
           {/if}
         </span>
-        <span class="ranking-bar"><span style="width: {Math.round((item.count / max) * 100)}%"></span></span>
+        <span class="ranking-bar">
+          <span style="width: {Math.round((item.count / max) * 100)}%"></span>
+        </span>
         <span class="ranking-count">{nf.format(item.count)}</span>
       </div>
     {/each}

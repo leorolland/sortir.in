@@ -1,4 +1,4 @@
-import { createPinSVG } from './PinShape';
+import { createPinSVG } from "./PinShape";
 
 export function createMarketPinSVG(color: string): string {
   return createPinSVG(

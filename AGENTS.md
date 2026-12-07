@@ -91,6 +91,9 @@ These are decided and documented in `docs/adr/` — do not silently deviate:
   gomock (regenerate mocks, never hand-edit `mocks/`).
 - UI: Svelte 5 runes (`$state`, `$derived`, `$effect`) — not legacy stores
   syntax; user-facing strings in French, identifiers and comments in English.
+- UI: SvelteKit 3 — `$app/env` (not `$app/environment`), `$app/state` (not
+  `$app/stores`), `#lib/*` imports (not `$lib/`); kit config lives in
+  `vite.config.ts` (`sveltekit({...})`), there is no `svelte.config.js`.
 - `end`/`begin` are SQL-adjacent keywords: backtick them in raw queries
   (`` `begin` ``, `` `end` ``).
 
@@ -98,8 +101,8 @@ These are decided and documented in `docs/adr/` — do not silently deviate:
 
 - **modd watches only `cmd/**/*.go`** — changes under `pkg/` do not restart the
   dev server. Kill the running `main` process; modd relaunches it.
-- **svelte-check has a baseline of 20 errors / 2 warnings in 8 files**
-  (svelte-maplibre module resolution, legacy components). Compare
+- **svelte-check has a baseline of 8 errors / 2 warnings in 4 files**
+  (svelte-maplibre module resolution, legacy Tab components). Compare
   before/after your change; only new errors matter.
 - `pb_data/` is disposable (`make clean` deletes it) and is also mutated live by
   the collectors and the expired-events cron — don't treat its contents as
@@ -109,6 +112,14 @@ These are decided and documented in `docs/adr/` — do not silently deviate:
   `pkill -f 'main serve --dev'` (the `go run` child is
   `go-build/…/main serve --dev`, not `exe/main`); modd relaunches it.
 - `ui/build` is gitignored but **required to build the Go binary** (embed).
+- **PocketBase's default `--dir` is relative to the executable**, not the CWD:
+  run a built binary outside the repo root and it silently opens an empty
+  `pb_data` next to the binary. Pass `--dir <repo>/pb_data` explicitly when
+  smoke-testing a copied binary.
+- **maplibre-gl 6 does not bundle its worker in Vite builds** — MapView.svelte
+  registers it in a `<script module>` block (`maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url`
+  + `setWorkerUrl`). Without it the map console-errors "Worker failed to load"
+  and renders nothing.
 - Dates in `pb_data` are UTC strings; when eyeballing them, remember France is
   UTC+1/+2 depending on DST.
 

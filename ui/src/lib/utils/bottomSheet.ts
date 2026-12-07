@@ -1,5 +1,5 @@
-import { get } from 'svelte/store';
-import { sheetState, type SheetPosition } from '$lib/stores/sheet';
+import { get } from "svelte/store";
+import { sheetState, type SheetPosition } from "#lib/stores/sheet";
 
 /**
  * Gesture-driven bottom sheet (ADR 0006): the panel is moved with
@@ -19,14 +19,14 @@ import { sheetState, type SheetPosition } from '$lib/stores/sheet';
 const PEEK_HEIGHT = 76;
 const NORMAL_CAP = 0.6;
 const SETTLE_MS = 320;
-const SETTLE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const SETTLE_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const HEADER_ZONE = 56;
 const RUBBER = 0.25;
 const FLICK_PROJECT_MS = 140;
 const DEAD_ZONE = 4;
 const DETENT_MERGE = 8;
 
-type Mode = 'undecided' | 'sheet' | 'scroll';
+type Mode = "undecided" | "sheet" | "scroll";
 
 interface Detent {
   pos: SheetPosition;
@@ -34,22 +34,24 @@ interface Detent {
 }
 
 export function sheetDrag(node: HTMLElement) {
-  if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+  if (!window.matchMedia("(hover: none) and (pointer: coarse)").matches) {
     return { destroy() {} };
   }
 
-  const panelEl = node.closest<HTMLElement>('.floating-panel');
-  const scrollerEl = node.closest<HTMLElement>('.floating-panel-content');
+  const panelEl = node.closest<HTMLElement>(".floating-panel");
+  const scrollerEl = node.closest<HTMLElement>(".floating-panel-content");
   if (!panelEl || !scrollerEl) return { destroy() {} };
   const panel: HTMLElement = panelEl;
   const scroller: HTMLElement = scrollerEl;
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+  ).matches;
 
   let contentH = 0;
   let y = 0;
   let dragging = false;
-  let mode: Mode = 'undecided';
+  let mode: Mode = "undecided";
   let startInHeader = false;
   let suppressClick = false;
   let startY = 0;
@@ -61,26 +63,32 @@ export function sheetDrag(node: HTMLElement) {
   // scrollHeight is the natural content height; it is measured with the
   // un-peeked styles (peek hides the link chips and changes paddings)
   function measure() {
-    if (get(sheetState) === 'peek') return;
+    if (get(sheetState) === "peek") return;
     contentH = scroller.scrollHeight;
   }
 
   function panelH() {
     // The size cap is owned by CSS (.dynamic-panel max-height, EventPopup):
     // read it instead of duplicating the value here
-    return Math.min(contentH || panel.offsetHeight, parseFloat(getComputedStyle(panel).maxHeight) || Infinity);
+    return Math.min(
+      contentH || panel.offsetHeight,
+      parseFloat(getComputedStyle(panel).maxHeight) || Infinity
+    );
   }
 
   function detents(): Detent[] {
     const ph = panelH();
-    const list: Detent[] = [{ pos: 'expanded', y: 0 }];
+    const list: Detent[] = [{ pos: "expanded", y: 0 }];
     const yNormal = ph - Math.min(contentH, window.innerHeight * NORMAL_CAP);
-    if (yNormal > DETENT_MERGE) list.push({ pos: 'normal', y: yNormal });
+    if (yNormal > DETENT_MERGE) list.push({ pos: "normal", y: yNormal });
     // Peek reads the live panel height: the .sheet-peeked styles (chips
     // hidden, reduced paddings) shrink small sheets, so an offset computed
     // from the un-peeked height would translate them past their own top
     // edge and hide the bar completely.
-    list.push({ pos: 'peek', y: Math.max(0, panel.offsetHeight - PEEK_HEIGHT) });
+    list.push({
+      pos: "peek",
+      y: Math.max(0, panel.offsetHeight - PEEK_HEIGHT),
+    });
     return list;
   }
 
@@ -91,15 +99,18 @@ export function sheetDrag(node: HTMLElement) {
 
   function currentY(): number {
     const t = getComputedStyle(panel).transform;
-    if (t && t !== 'none') {
+    if (t && t !== "none") {
       const m = t.match(/matrix\(([^)]+)\)/);
-      if (m) return parseFloat(m[1].split(',')[5]) || 0;
+      if (m) return parseFloat(m[1].split(",")[5]) || 0;
     }
     return y;
   }
 
   function applyY(next: number, animate: boolean) {
-    panel.style.transition = animate && !reducedMotion ? `transform ${SETTLE_MS}ms ${SETTLE_EASE}` : 'none';
+    panel.style.transition =
+      animate && !reducedMotion
+        ? `transform ${SETTLE_MS}ms ${SETTLE_EASE}`
+        : "none";
     panel.style.transform = `translateY(${next}px)`;
     y = next;
   }
@@ -121,45 +132,46 @@ export function sheetDrag(node: HTMLElement) {
   // upward drags drag the sheet unless it is already fully expanded, where
   // the content scrolls instead.
   function decideMode(dy: number): Mode {
-    if (startInHeader) return 'sheet';
-    if (dy > 0) return scroller.scrollTop <= 0 ? 'sheet' : 'scroll';
-    if (get(sheetState) === 'expanded') return 'scroll';
-    return 'sheet';
+    if (startInHeader) return "sheet";
+    if (dy > 0) return scroller.scrollTop <= 0 ? "sheet" : "scroll";
+    if (get(sheetState) === "expanded") return "scroll";
+    return "sheet";
   }
 
   const onTouchStart = (e: TouchEvent) => {
     const touch = e.touches[0];
     // freeze an in-flight settle where it currently is
     y = currentY();
-    panel.style.transition = 'none';
+    panel.style.transition = "none";
     startY = touch.clientY;
-    mode = 'undecided';
+    mode = "undecided";
     suppressClick = false;
     prevSample = lastSample = { t: e.timeStamp, y: touch.clientY };
-    startInHeader = touch.clientY - panel.getBoundingClientRect().top <= HEADER_ZONE;
+    startInHeader =
+      touch.clientY - panel.getBoundingClientRect().top <= HEADER_ZONE;
   };
 
   const onTouchMove = (e: TouchEvent) => {
-    if (mode === 'scroll') return;
+    if (mode === "scroll") return;
     const touch = e.touches[0];
     const dy = touch.clientY - startY;
-    if (mode === 'undecided') {
+    if (mode === "undecided") {
       if (Math.abs(dy) < DEAD_ZONE) return;
       mode = decideMode(dy);
-      if (mode !== 'sheet') {
+      if (mode !== "sheet") {
         suppressClick = false;
         return;
       }
       dragging = true;
       suppressClick = true;
-      panel.style.transition = 'none';
+      panel.style.transition = "none";
       yAtDragStart = y;
     }
     // the sheet may own a gesture the browser already started scrolling
     // (content overflowing at a non-top detent, pulled up from scrollTop 0)
     if (dy < 0 && scroller.scrollTop > 0) scroller.scrollTop = 0;
     e.preventDefault();
-    y = rubber(yAtDragStart + dy, 0, yFor('peek'));
+    y = rubber(yAtDragStart + dy, 0, yFor("peek"));
     applyY(y, false);
     prevSample = lastSample;
     lastSample = { t: e.timeStamp, y: touch.clientY };
@@ -167,18 +179,19 @@ export function sheetDrag(node: HTMLElement) {
 
   const onTouchEnd = () => {
     if (!dragging) {
-      mode = 'undecided';
+      mode = "undecided";
       return;
     }
     dragging = false;
-    mode = 'undecided';
+    mode = "undecided";
     const dt = lastSample.t - prevSample.t;
     const dy = lastSample.y - prevSample.y;
     const velocity = dt > 0 && dt < 100 ? dy / dt : 0;
     const projected = y + velocity * FLICK_PROJECT_MS;
     let target = detents()[0];
     for (const d of detents()) {
-      if (Math.abs(d.y - projected) < Math.abs(target.y - projected)) target = d;
+      if (Math.abs(d.y - projected) < Math.abs(target.y - projected))
+        target = d;
     }
     // the subscriber animates to the chosen detent
     sheetState.set(target.pos);
@@ -189,20 +202,20 @@ export function sheetDrag(node: HTMLElement) {
       suppressClick = false;
       return;
     }
-    if (get(sheetState) !== 'peek') return;
+    if (get(sheetState) !== "peek") return;
     const target = e.target as HTMLElement;
-    if (target.closest('button, a')) return;
-    sheetState.set('normal');
+    if (target.closest("button, a")) return;
+    sheetState.set("normal");
   };
 
   const onResize = () => sync(true);
 
-  panel.addEventListener('touchstart', onTouchStart, { passive: true });
-  panel.addEventListener('touchmove', onTouchMove, { passive: false });
-  panel.addEventListener('touchend', onTouchEnd);
-  panel.addEventListener('touchcancel', onTouchEnd);
-  panel.addEventListener('click', onClick);
-  window.addEventListener('resize', onResize);
+  panel.addEventListener("touchstart", onTouchStart, { passive: true });
+  panel.addEventListener("touchmove", onTouchMove, { passive: false });
+  panel.addEventListener("touchend", onTouchEnd);
+  panel.addEventListener("touchcancel", onTouchEnd);
+  panel.addEventListener("click", onClick);
+  window.addEventListener("resize", onResize);
 
   resizeObserver = new ResizeObserver(() => sync(true));
   resizeObserver.observe(panel);
@@ -218,12 +231,12 @@ export function sheetDrag(node: HTMLElement) {
     destroy() {
       unsubscribe();
       resizeObserver?.disconnect();
-      panel.removeEventListener('touchstart', onTouchStart);
-      panel.removeEventListener('touchmove', onTouchMove);
-      panel.removeEventListener('touchend', onTouchEnd);
-      panel.removeEventListener('touchcancel', onTouchEnd);
-      panel.removeEventListener('click', onClick);
-      window.removeEventListener('resize', onResize);
-    }
+      panel.removeEventListener("touchstart", onTouchStart);
+      panel.removeEventListener("touchmove", onTouchMove);
+      panel.removeEventListener("touchend", onTouchEnd);
+      panel.removeEventListener("touchcancel", onTouchEnd);
+      panel.removeEventListener("click", onClick);
+      window.removeEventListener("resize", onResize);
+    },
   };
 }

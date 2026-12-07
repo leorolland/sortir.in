@@ -31,9 +31,9 @@
             alt="profile pic"
           />
         {/if}
-        <samp
-          >{$authModel?.name || $authModel?.username || $authModel?.email}</samp
-        >
+        <samp>
+          {$authModel?.name || $authModel?.username || $authModel?.email}
+        </samp>
       </button>
     {/snippet}
     <div class="wrapper">
@@ -44,13 +44,13 @@
             alt="profile pic"
           />
         {/if}
-        <samp
-          >{$authModel?.name ?? $authModel?.username ?? $authModel?.email}</samp
-        >
+        <samp>
+          {$authModel?.name ?? $authModel?.username ?? $authModel?.email}
+        </samp>
       </div>
-      <button onclick={() => webauthnRegister($authModel?.email)}
-        >Register Passkey</button
-      >
+      <button onclick={() => webauthnRegister($authModel?.email)}>
+        Register Passkey
+      </button>
       <button onclick={logout}>Sign Out</button>
     </div>
   </Dialog>
@@ -90,7 +90,9 @@
       padding: 0.5rem 0.8rem;
       text-align: center;
       line-height: 1.5rem;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+        sans-serif;
       font-weight: 500;
       color: #333;
       background-color: rgba(240, 240, 245, 0.7);
@@ -110,7 +112,7 @@
       border-radius: 8px;
       padding: 8px 16px;
       background-color: rgba(240, 240, 245, 0.7);
-      color: #007AFF;
+      color: #007aff;
       font-weight: 500;
       border: none;
       transition: all 0.2s ease;
@@ -125,11 +127,13 @@
     border-radius: 20px;
     padding: 8px 16px;
     background-color: rgba(0, 122, 255, 0.1);
-    color: #007AFF;
+    color: #007aff;
     font-weight: 500;
     border: none;
     transition: all 0.2s ease;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+      sans-serif;
 
     &:hover {
       background-color: rgba(0, 122, 255, 0.2);
