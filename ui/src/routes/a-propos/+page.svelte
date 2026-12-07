@@ -128,7 +128,7 @@
     </dl>
   </section>
 
-  <p class="back"><a href="/">← retour à l'affiche</a></p>
+  <p class="back"><a href="/" data-sveltekit-reload>← retour à l'affiche</a></p>
 </div>
 
 <style>

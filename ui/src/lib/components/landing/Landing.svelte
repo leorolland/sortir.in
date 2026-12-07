@@ -587,19 +587,19 @@
     <div class="field-foot">
       {#if menuOpen}
         <nav class="field-menu" id="field-menu" aria-label="Autres pages">
-          <a href="/stats/" onclick={() => (menuOpen = false)}>
+          <a href="/stats/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
             <span>Statistiques</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
           </a>
-          <a href="/villes/" onclick={() => (menuOpen = false)}>
+          <a href="/villes/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
             <span>Toutes les villes</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
             </svg>
           </a>
-          <a href="/a-propos/" onclick={() => (menuOpen = false)}>
+          <a href="/a-propos/" data-sveltekit-reload onclick={() => (menuOpen = false)}>
             <span>À propos</span>
             <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
               <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
@@ -629,7 +629,7 @@
           <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
         </svg>
       </button>
-      <a class="field-cta" href={g.mapUrl} aria-label="Voir la carte" draggable="false">
+      <a class="field-cta" href={g.mapUrl} data-sveltekit-reload aria-label="Voir la carte" draggable="false">
         <span>Voir la carte</span>
         <svg class="field-arrow" aria-hidden="true" viewBox="0 96 316 320">
           <path d="M0 96 L316 256 L0 416 Z" fill="currentColor" />
