@@ -50,6 +50,21 @@ func (mr *MockEventRepositoryMockRecorder) ActiveEventsByCity(arg0, arg1, arg2 i
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ActiveEventsByCity", reflect.TypeOf((*MockEventRepository)(nil).ActiveEventsByCity), arg0, arg1, arg2)
 }
 
+// ByBoundsAndBeginRange mocks base method.
+func (m *MockEventRepository) ByBoundsAndBeginRange(arg0 application.Bounds, arg1, arg2 time.Time, arg3 []application.Kind) ([]application.ProgramRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ByBoundsAndBeginRange", arg0, arg1, arg2, arg3)
+	ret0, _ := ret[0].([]application.ProgramRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ByBoundsAndBeginRange indicates an expected call of ByBoundsAndBeginRange.
+func (mr *MockEventRepositoryMockRecorder) ByBoundsAndBeginRange(arg0, arg1, arg2, arg3 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByBoundsAndBeginRange", reflect.TypeOf((*MockEventRepository)(nil).ByBoundsAndBeginRange), arg0, arg1, arg2, arg3)
+}
+
 // ByBoundsAndDateRange mocks base method.
 func (m *MockEventRepository) ByBoundsAndDateRange(arg0 application.Bounds, arg1, arg2 time.Time) ([]application.Pin, error) {
 	m.ctrl.T.Helper()

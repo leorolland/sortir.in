@@ -24,10 +24,75 @@ import {
 // the CTA, the /map link and ownership of the `quoi`/`quand`/`ou` URL
 // contract (ADR 0011).
 
+// Mirror of the /api/program response (pkg/application/program.go). Dates
+// are RFC3339 strings; the rows arrive pre-capped per (kind, day) and
+// sorted by begin.
+export type ProgramRow = {
+  id: string;
+  name: string;
+  kind: string;
+  begin: string;
+  end: string;
+  loc: { lat: number; lon: number; city: string };
+  place: string;
+  address: string;
+  price: number;
+  price_currency: string;
+  source: string;
+  img: string;
+};
+
+export type Program = {
+  total: number;
+  rows: ProgramRow[];
+  hidden: { kind: string; day: string; count: number }[];
+};
+
+// UTC instants delimiting one Paris calendar day: the server buckets rows
+// by Paris date, so a reveal query must use the same bounds. Noon-UTC
+// guesses the offset safely away from the 02:00/03:00 transitions.
+function parisDayBounds(day: string): { start: Date; end: Date } {
+  const parisOffset = (guess: Date) => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Paris",
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(guess)
+      .reduce<Record<string, string>>((acc, part) => {
+        if (part.type !== "literal") acc[part.type] = part.value;
+        return acc;
+      }, {});
+    const asUTC = Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour) % 24,
+      Number(parts.minute),
+      Number(parts.second),
+    );
+    return asUTC - guess.getTime();
+  };
+  const next = new Date(new Date(`${day}T00:00:00Z`).getTime() + 86_400_000);
+  const nextDay = next.toISOString().slice(0, 10);
+  const startGuess = new Date(`${day}T00:00:00Z`);
+  const endGuess = new Date(`${nextDay}T00:00:00Z`);
+  return {
+    start: new Date(startGuess.getTime() - parisOffset(startGuess)),
+    end: new Date(endGuess.getTime() - parisOffset(endGuess)),
+  };
+}
+
 export class LandingState extends FilterState {
   count = $state<number | null>(null);
   countFailed = $state(false);
   durationMs = $state<number | null>(null);
+  program = $state<Program | null>(null);
 
   constructor() {
     super();
@@ -74,37 +139,67 @@ export class LandingState extends FilterState {
       : getDateWindow(this.range);
   }
 
-  // Same filter contract as loadCount (ADR 0003): the event list under the
-  // sheet and the count in the red field are one single search. Paginated —
-  // the landing appends pages as the list scrolls.
-  async loadEventsPage(
-    page: number,
-    perPage: number,
-  ): Promise<{ items: EventsResponse[]; hasMore: boolean }> {
+  // One /api/program call per filter change replaces the old count probe +
+  // paged fill: the response carries the headline total, the rows already
+  // capped per (category, day) and the masked counts behind the reveal
+  // buttons (ADR 0014). The begin-range semantics stay the list's
+  // (begin within the window), not the pins' interval overlap.
+  async loadProgram(signal: AbortSignal) {
+    const debut = performance.now();
     try {
-      const result = await client
-        .collection("events")
-        .getList<EventsResponse>(page, perPage, {
-          filter: this.listFilter,
-          sort: "begin",
-          skipTotal: true,
-          requestKey: null,
-        });
-      return { items: result.items, hasMore: result.items.length === perPage };
+      const { min, max } = this.dateWindow();
+      const b = boundsFor(this.where);
+      const params = new URLSearchParams();
+      params.set("north", String(b.north));
+      params.set("south", String(b.south));
+      params.set("east", String(b.east));
+      params.set("west", String(b.west));
+      params.set("min_time", min.toISOString());
+      params.set("max_time", max.toISOString());
+      if (this.kinds.length > 0) params.set("kinds", this.kinds.join(","));
+      const response = await fetch(`${base}/api/program?${params}`, { signal });
+      if (!response.ok) throw new Error(`program: ${response.status}`);
+      const program = (await response.json()) as Program;
+      if (signal.aborted) return;
+      this.program = program;
+      this.count = program.total;
+      this.durationMs = Math.round(performance.now() - debut);
     } catch {
-      return { items: [], hasMore: false };
+      if (signal.aborted) return;
+      this.countFailed = true;
     }
   }
 
-  // One pins request per quand+où+quoi change, summed over the aggregates
-  // (same contract as the production landing, ADR 0003)
-  // The list (and its count) only shows events that have not started yet:
-  // ongoing ones stay visible on the map but would read as stale past-dated
-  // rows here. Same window+bounds+kinds contract as before (ADR 0003).
-  // The filter freezes per query state — $derived re-runs only when a
-  // filter input moves, never per request: every page of a fill must page
-  // over the same set, or the advancing `begin >= now` min shifts the sort
-  // offsets between pages and drops rows at each seam
+  // A reveal button unmasks one (category, day) group: the server capped it
+  // at ten rows, the rest lives behind the button's count. The query is the
+  // frozen list filter narrowed to the kind and to the Paris day the server
+  // bucketed by, so the fetched rows re-slice to exactly shown + masked.
+  // Records carry PB's date layout and their generated type lacks the
+  // loc city — both are ProgramRow-shaped at runtime, so they cast.
+  async loadKindRows(kind: string, day: string): Promise<ProgramRow[]> {
+    const { start, end } = parisDayBounds(day);
+    const dayBounds = `&&begin>='${formatDateForFilter(start)}'&&begin<'${formatDateForFilter(end)}'`;
+    const perPage = 500;
+    const items: ProgramRow[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const result = await client.collection("events").getList<EventsResponse>(page, perPage, {
+        filter: `${this.listFilter}&&kind='${kind}'${dayBounds}`,
+        sort: "begin,id",
+        skipTotal: true,
+        requestKey: null,
+      });
+      items.push(...(result.items as unknown as ProgramRow[]));
+      if (result.items.length < perPage) break;
+    }
+    return items;
+  }
+
+  // The list's record filter — same window+bounds+kinds contract as the
+  // pins request (ADR 0003). Now only the reveal queries use it (/api/program
+  // takes its bounds, window and kinds as plain params, ADR 0014). It
+  // freezes per query state — $derived re-runs only when a filter input
+  // moves, never per request — so a reveal fetch slices the exact set the
+  // rendered buttons were counted on
   listFilter = $derived.by(() => {
     const { min, max } = this.dateWindow();
     const bounds = boundsFor(this.where);
@@ -113,25 +208,6 @@ export class LandingState extends FilterState {
       kinds.length > 0 ? `&&(${kinds.map((kind) => `kind='${kind}'`).join("||")})` : "";
     return `(begin>='${formatDateForFilter(min)}'&&begin<='${formatDateForFilter(max)}'&&loc.lat>${bounds.south}&&loc.lat<${bounds.north}&&loc.lon<${bounds.east}&&loc.lon>${bounds.west}${kindFilter})`;
   });
-
-  async loadCount(signal: AbortSignal) {
-    const debut = performance.now();
-    try {
-      const result = await client
-        .collection("events")
-        .getList<EventsResponse>(1, 1, {
-          filter: this.listFilter,
-          skipTotal: false,
-          requestKey: null,
-        });
-      if (signal.aborted) return;
-      this.count = result.totalItems;
-      this.durationMs = Math.round(performance.now() - debut);
-    } catch {
-      if (signal.aborted) return;
-      this.countFailed = true;
-    }
-  }
 
   // URL contract (ADR 0011): serialization lives on FilterState (the map's
   // home link bakes the same params); the landing additionally parses them

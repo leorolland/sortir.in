@@ -183,6 +183,82 @@ func (r eventRepository) IDsEndingAfter(minEnd time.Time) ([]application.EventID
 	return refs, nil
 }
 
+// ByBoundsAndBeginRange returns every event beginning inside
+// [minDate, maxDate] and the bounds, restricted to kinds when non-empty,
+// ordered by begin then id for a stable capping. Dates bind as
+// canonical-layout strings because SQLite compares them as text (ADR 0002).
+func (r eventRepository) ByBoundsAndBeginRange(bounds application.Bounds, minDate, maxDate time.Time, kinds []application.Kind) ([]application.ProgramRow, error) {
+	conditions := []dbx.Expression{
+		dbx.NewExp("`begin` >= {:minDate}", dbx.Params{"minDate": minDate.UTC().Format(types.DefaultDateLayout)}),
+		dbx.NewExp("`begin` <= {:maxDate}", dbx.Params{"maxDate": maxDate.UTC().Format(types.DefaultDateLayout)}),
+		dbx.NewExp("json_extract(loc, '$.lat') >= {:south}", dbx.Params{"south": bounds.South}),
+		dbx.NewExp("json_extract(loc, '$.lat') <= {:north}", dbx.Params{"north": bounds.North}),
+		dbx.NewExp("json_extract(loc, '$.lon') >= {:west}", dbx.Params{"west": bounds.West}),
+		dbx.NewExp("json_extract(loc, '$.lon') <= {:east}", dbx.Params{"east": bounds.East}),
+	}
+
+	if len(kinds) > 0 {
+		kindValues := make([]any, len(kinds))
+		for i, kind := range kinds {
+			kindValues[i] = string(kind)
+		}
+		conditions = append(conditions, dbx.In("kind", kindValues...))
+	}
+
+	var rows []struct {
+		Id            string  `db:"id"`
+		Name          string  `db:"name"`
+		Kind          string  `db:"kind"`
+		Begin         string  `db:"begin"`
+		End           string  `db:"end"`
+		Loc           []byte  `db:"loc"`
+		Place         string  `db:"place"`
+		Address       string  `db:"address"`
+		Price         float64 `db:"price"`
+		PriceCurrency string  `db:"price_currency"`
+		Source        string  `db:"source"`
+		Img           string  `db:"img"`
+	}
+
+	err := r.db.Get().
+		Select("id", "name", "kind", "`begin`", "`end`", "loc", "place", "address", "price", "price_currency", "source", "img").
+		From("events").
+		Where(dbx.And(conditions...)).
+		OrderBy("`begin` ASC", "id ASC").
+		All(&rows)
+	if err != nil {
+		return nil, err
+	}
+
+	events := make([]application.ProgramRow, len(rows))
+	for i, row := range rows {
+		begin, err := types.ParseDateTime(row.Begin)
+		if err != nil {
+			return nil, err
+		}
+		end, err := types.ParseDateTime(row.End)
+		if err != nil {
+			return nil, err
+		}
+		events[i] = application.ProgramRow{
+			ID:            row.Id,
+			Name:          row.Name,
+			Kind:          application.Kind(row.Kind),
+			Begin:         begin.Time(),
+			End:           end.Time(),
+			Loc:           parseEventLocation(row.Loc),
+			Place:         row.Place,
+			Address:       row.Address,
+			Price:         row.Price,
+			PriceCurrency: row.PriceCurrency,
+			Source:        row.Source,
+			Img:           row.Img,
+		}
+	}
+
+	return events, nil
+}
+
 // CitiesWithActiveEvents aggregates the distinct city names stored in the
 // events' loc JSON, counting each one's active (end >= now) events. json_extract
 // returns the raw value, so null and empty names are filtered out. Dates bind

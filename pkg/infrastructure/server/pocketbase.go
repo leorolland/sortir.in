@@ -24,6 +24,7 @@ func initServices(app *pocketbase.PocketBase) {
 	dbGetter := repository.NewDBGetter(app)
 	eventRepository := repository.NewEventRepository(dbGetter)
 	app.Store().Set("pinsService", application.NewPins(eventRepository))
+	app.Store().Set("programService", application.NewProgram(eventRepository))
 	app.Store().Set("eventRepository", eventRepository)
 }
 
@@ -35,6 +36,7 @@ func bindRoutes(app *pocketbase.PocketBase) {
 		se.Router.GET("/{path...}", apis.Static(ui.BuildDirFS, true)).Bind(apis.Gzip())
 		se.Router.PUT("/api/events", requests.PutEvents)
 		se.Router.GET("/api/pins", requests.GetPins)
+		se.Router.GET("/api/program", requests.GetProgram).Bind(apis.Gzip())
 		se.Router.GET("/api/version", requests.GetVersion)
 		se.Router.GET("/e/{id}", requests.GetEventPage).Bind(apis.Gzip())
 		// The {$} suffix pins each pattern to an exact path (no deeper

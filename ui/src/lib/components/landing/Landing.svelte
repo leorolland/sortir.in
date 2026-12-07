@@ -1,26 +1,16 @@
 <script lang="ts">
   import FilterTray from "$lib/components/filters/FilterTray.svelte";
   import { kindFilters } from "$lib/stores/filters";
-  import type { EventsResponse } from "$lib/pocketbase/generated-types";
   import { KIND_LABELS, kindLabel } from "$lib/utils/kinds";
   import { DateRange } from "$lib/utils/dateUtils";
   import { shortPlaceTitle } from "$lib/utils/placeTitle";
-  import { createLandingState } from "./landing-state.svelte";
+  import { createLandingState, type ProgramRow } from "./landing-state.svelte";
   import { boundsFor } from "$lib/components/filters/filter-state.svelte";
   import { cubicOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
   import { slide } from "svelte/transition";
 
   const g = createLandingState();
-
-  $effect(() => {
-    const controller = new AbortController();
-    g.count = null;
-    g.durationMs = null;
-    g.countFailed = false;
-    g.loadCount(controller.signal);
-    return () => controller.abort();
-  });
 
   // Counter roll-up: the displayed count races to each new total (fast,
   // out-eased); the last total stays while the next one loads
@@ -50,24 +40,19 @@
     }
   });
 
-  // The list restarts on every query change and appends pages while the
-  // reader scrolls. The effect only writes state it never reads, so it
-  // cannot loop; appends are dropped if the query moved meanwhile.
-  // Pages are fat because the per-kind cap masks most fetched events:
-  // the fill keeps fetching while the fold is uncovered, and 12-event
-  // pages made that chain crawl one round-trip at a time
-  const PAGE_SIZE = 50;
-
-  // A row carries its reveal delay: the first viewport of each committed
-  // batch plays the cascade, the rest paints at once. Fat batches are the
-  // norm (the per-kind cap masks most fetched rows), so a full stagger
-  // would leave rows — mounted but transparent — waiting seconds to show
-  type Row = EventsResponse & { delay: number };
+  // A row carries its reveal delay: the first viewport plays the cascade,
+  // the rest paints at once. Rows arrive in one request (ADR 0014), so a
+  // full stagger would only delay rows the reader cannot scroll past
+  type Row = ProgramRow & { delay: number };
 
   const REVEAL_MAX = 24;
   const REVEAL_STAGGER_MS = 7;
 
-  let results = $state<Row[]>([]);
+  // Rows unmasked by a reveal button, keyed `${day}|${kind}`: the server
+  // capped the group at ten (ADR 0014), the fetch brings the rest of that
+  // day's category and they splice into the merged list
+  let revealed = $state<Record<string, Row[]>>({});
+  let revealing = $state<Record<string, boolean>>({});
 
   // One detail panel at a time, under the pressed row (SBB journey-list
   // behavior); toggling the open row folds it back
@@ -108,7 +93,7 @@
     return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
   }
 
-  function detailPrice(event: EventsResponse): string | null {
+  function detailPrice(event: ProgramRow): string | null {
     if (event.price === null || event.price === undefined) return null;
     if (event.price === 0) return "Gratuit";
     return event.price_currency ? `${event.price} ${event.price_currency}` : `${event.price}`;
@@ -123,108 +108,70 @@
     }
   }
 
-  function queueRows(items: EventsResponse[]): Row[] {
-    return items.map((event, i) => ({
-      ...event,
-      delay: i < REVEAL_MAX ? i * REVEAL_STAGGER_MS : 0,
-    }));
-  }
-  let page = 0;
-  let hasMore = $state(false);
-  let loading = $state(false);
-  // The empty state renders only once a search actually came back empty —
-  // never during the first load, and never in the prerendered HTML
-  let searchedOnce = $state(false);
   let resetKey = "";
 
+  // The program restarts on every query change: one request brings the
+  // total, the capped rows and the masked counts (ADR 0014). The effect
+  // only writes state it never reads, so it cannot loop.
   $effect(() => {
     const nextKey = JSON.stringify([g.where, $kindFilters, g.range, g.dayMode, g.pickedDay]);
     if (nextKey === resetKey) return;
     resetKey = nextKey;
     const controller = new AbortController();
-    results = [];
-    page = 0;
-    hasMore = false;
-    loading = true;
-    g.loadEventsPage(1, PAGE_SIZE).then(({ items, hasMore: more }) => {
-      if (controller.signal.aborted || resetKey !== nextKey) return;
-      results = queueRows(items);
-      page = 1;
-      hasMore = more;
-      loading = false;
-      searchedOnce = true;
-      fillToFold();
-    });
+    g.count = null;
+    g.durationMs = null;
+    g.countFailed = false;
+    g.program = null;
+    revealed = {};
+    g.loadProgram(controller.signal);
     return () => controller.abort();
   });
 
-  // When the sentinel sits inside the fold margin, keep fetching pages and
-  // commit one merged batch: a re-render and a stagger wave per 12-row page
-  // would stutter the fill. The need is estimated up front (the sentinel
-  // does not move before the commit), ~40px per row, and a short estimate
-  // just gets picked up by the next fillToFold pass
-  function fillToFold() {
-    const sentinel = document.getElementById("program-sentinel");
-    if (!sentinel) return;
-    if (sentinel.getBoundingClientRect().top < window.innerHeight + 600) loadMore();
-  }
-
-  async function loadMore() {
-    if (loading || !hasMore) return;
-    loading = true;
+  async function revealKind(day: string, kind: string) {
+    const key = `${day}|${kind}`;
+    if (revealed[key] || revealing[key]) return;
     const keyBefore = resetKey;
-    const sentinel = document.getElementById("program-sentinel");
-    const need = sentinel
-      ? Math.ceil((window.innerHeight + 600 - sentinel.getBoundingClientRect().top) / 40)
-      : PAGE_SIZE;
-    const batch: EventsResponse[] = [];
-    while (batch.length < need) {
-      const { items, hasMore: more } = await g.loadEventsPage(page + 1, PAGE_SIZE);
+    revealing[key] = true;
+    try {
+      const items = await g.loadKindRows(kind, day);
       if (resetKey !== keyBefore) return;
-      batch.push(...items);
-      page += 1;
-      hasMore = more;
-      if (!more) break;
-    }
-    loading = false;
-    if (batch.length) {
-      results = [...results, ...queueRows(batch)];
-      fillToFold();
+      revealed[key] = items.map((event) => ({ ...event, delay: 0 }));
+    } finally {
+      revealing[key] = false;
     }
   }
 
-  // Sentinel under the list: a page loads as soon as it comes near the
-  // viewport, so a short first batch fills the screen on its own
-  $effect(() => {
-    const sentinel = document.getElementById("program-sentinel");
-    if (!sentinel) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) loadMore();
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
+  // The listed rows: the capped program rows plus whatever the reader
+  // revealed, re-sorted by begin so revealed rows splice between the
+  // others. Reveal fetches overlap the listed ten (the day bounds sit
+  // inside the query window), so ids dedupe; rows are rebuilt (never
+  // mutated): they can be $state proxies, and writing to them inside a
+  // derived is forbidden.
+  const allRows = $derived.by(() => {
+    const program = g.program;
+    if (!program) return [];
+    const seen = new Set<string>();
+    const merged = [];
+    for (const event of [...program.rows, ...Object.values(revealed).flat()]) {
+      if (seen.has(event.id)) continue;
+      seen.add(event.id);
+      merged.push(event);
+    }
+    merged.sort((a, b) => new Date(a.begin).getTime() - new Date(b.begin).getTime());
+    return merged.map((event, i) => ({
+      ...event,
+      delay: i < REVEAL_MAX ? i * REVEAL_STAGGER_MS : 0,
+    }));
   });
 
   // Rows grouped under one header per day; today and tomorrow are named.
   type DayGroup = {
-    key: number;
+    key: string;
     num: string;
     label: string;
     events: Row[];
-    shown: Record<string, number>;
-    hidden: Record<string, number>;
+    hidden: { kind: string; count: number }[];
   };
-
-  // Categories flood the program by sheer volume and would push everything
-  // else below the fold: ten per kind and day stay listed, the rest hide
-  // behind a reveal button. Clicking it removes that kind's masker for the
-  // whole session. Unclassified events (dash mark) stay uncapped — there is
-  // no category name to put on the button.
-  const MAX_PER_KIND_PER_DAY = 10;
-  let expandedKinds = $state<Record<string, boolean>>({});
 
   // Category names pluralize naively; a few are invariable in French
   const INVARIABLE_KINDS = new Set(["Bien-être", "Solidarité", "Food & boissons"]);
@@ -234,10 +181,7 @@
     INVARIABLE_KINDS.has(label) || label.endsWith("s") ? label : `${label}s`;
 
   const totalHidden = (group: DayGroup): number =>
-    Object.values(group.hidden).reduce((sum, count) => sum + count, 0);
-
-  const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  const dayNumFormat = new Intl.DateTimeFormat("fr-FR", { day: "2-digit" });
+    group.hidden.reduce((sum, entry) => sum + entry.count, 0);
 
   // Kind tag: shown whenever the selection holds more than one kind —
   // mixed picks, "everything", or a whole category. Rows tag the title
@@ -253,43 +197,50 @@
     return kind in KIND_LABELS ? `· ${kindLabel(kind)}` : "—";
   }
 
-  function startOfDay(date: Date): Date {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  }
+  // Paris-day bucketing: the server capped and counted rows per Paris
+  // date (ADR 0014), so the groups must slice on the same boundaries, not
+  // the viewer's timezone. en-CA renders the ISO "YYYY-MM-DD" key.
+  const PARIS_DAY_KEY = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const PARIS_DAY_LABEL = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 
   const dayGroups = $derived.by(() => {
     const groups: DayGroup[] = [];
-    const byKey = new Map<number, DayGroup>();
-    const today = startOfDay(new Date());
-    for (const event of results) {
-      const date = new Date(event.begin);
-      const day = startOfDay(date);
-      const key = day.getTime();
+    const byKey = new Map<string, DayGroup>();
+    const todayKey = PARIS_DAY_KEY.format(new Date());
+    const tomorrowKey = PARIS_DAY_KEY.format(new Date(Date.now() + 86_400_000));
+    for (const event of allRows) {
+      const key = PARIS_DAY_KEY.format(new Date(event.begin));
       let group = byKey.get(key);
       if (!group) {
-        const dayOffset = Math.round((day.getTime() - today.getTime()) / 86_400_000);
-        const prefix = dayOffset === 0 ? "Aujourd'hui · " : dayOffset === 1 ? "Demain · " : "";
+        const prefix = key === todayKey ? "Aujourd'hui · " : key === tomorrowKey ? "Demain · " : "";
         group = {
           key,
-          num: dayNumFormat.format(date),
-          label: (prefix + dayFormat.format(date)).toUpperCase(),
+          num: key.slice(8),
+          label: (prefix + PARIS_DAY_LABEL.format(new Date(`${key}T12:00:00Z`))).toUpperCase(),
           events: [],
-          shown: {},
-          hidden: {},
+          hidden: [],
         };
         byKey.set(key, group);
         groups.push(group);
       }
-      const capped = event.kind in KIND_LABELS && !(event.kind in expandedKinds);
-      if (capped) {
-        const shown = group.shown[event.kind] ?? 0;
-        if (shown >= MAX_PER_KIND_PER_DAY) {
-          group.hidden[event.kind] = (group.hidden[event.kind] ?? 0) + 1;
-          continue;
-        }
-        group.shown[event.kind] = shown + 1;
-      }
       group.events.push(event);
+    }
+    // the server's masked counts minus the groups the reader already
+    // revealed — their rows are in the list, the button is gone
+    for (const group of groups) {
+      group.hidden = (g.program?.hidden ?? [])
+        .filter((entry) => entry.day === group.key && !revealed[`${group.key}|${entry.kind}`])
+        .map((entry) => ({ kind: entry.kind, count: entry.count }));
     }
     return groups;
   });
@@ -384,20 +335,17 @@
     return { x: cx - w / 2, y: cy - h / 2, w, h };
   });
 
-  // One dot per listed row, not per fetched event: the per-kind cap masks
-  // most fetched rows and would paint them anyway — a black blob over the
-  // cities — and every append would re-diff thousands of keyed circles
+  // One dot per listed row: revealed rows are listed too (the reader
+  // opted in), masked ones stay off the map ghost
   const previewDots = $derived.by(() => {
     const dots: { id: string; cx: number; cy: number; r: number }[] = [];
-    for (const group of dayGroups) {
-      for (const event of group.events) {
-        dots.push({
-          id: event.id,
-          cx: event.loc.lon,
-          cy: mercY(event.loc.lat),
-          r: previewView.w * 0.012,
-        });
-      }
+    for (const event of allRows) {
+      dots.push({
+        id: event.id,
+        cx: event.loc.lon,
+        cy: mercY(event.loc.lat),
+        r: previewView.w * 0.012,
+      });
     }
     return dots;
   });
@@ -447,7 +395,7 @@
 
     <FilterTray filters={g} demo />
 
-    {#if results.length > 0}
+    {#if allRows.length > 0}
       <section class="program" id="program" aria-label="Résultats">
         <p class="program-title">
           <span class="program-count">{g.countFailed ? "—" : countDisplay}</span>
@@ -537,23 +485,24 @@
               </div>
             {/if}
           {/each}
-          {#each Object.entries(group.hidden) as [kind, count] (kind)}
+          {#each group.hidden as entry (entry.kind)}
             <button
               type="button"
               class="movies-reveal"
-              onclick={() => (expandedKinds[kind] = true)}
+              class:pending={revealing[`${group.key}|${entry.kind}`]}
+              onclick={() => revealKind(group.key, entry.kind)}
             >
-              <span class="movies-reveal-count">{count}</span>
-              {#if count === 1}
-                autre {kindSingular(kindLabel(kind))} - Afficher
+              <span class="movies-reveal-count">{entry.count}</span>
+              {#if entry.count === 1}
+                autre {kindSingular(kindLabel(entry.kind))} - Afficher
               {:else}
-                autres {kindPlural(kindLabel(kind))} - Afficher
+                autres {kindPlural(kindLabel(entry.kind))} - Afficher
               {/if}
             </button>
           {/each}
         {/each}
       </section>
-    {:else if searchedOnce && !loading}
+    {:else if g.program !== null}
       <section class="program" aria-label="Résultats">
         <header class="day-head">
           <span class="day-num" aria-hidden="true">0</span>
@@ -589,7 +538,6 @@
         </div>
       </section>
     {/if}
-    <div id="program-sentinel" aria-hidden="true"></div>
   </main>
 
   <div class="field">
@@ -904,6 +852,11 @@
 
   .movies-reveal:hover {
     color: #111;
+  }
+
+  /* the fetch is in flight: the label fades so the click still reads */
+  .movies-reveal.pending {
+    opacity: 0.4;
   }
 
   /* Empty search: a day group that reads zero, then the echo of the picks

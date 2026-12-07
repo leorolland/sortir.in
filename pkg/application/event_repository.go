@@ -33,6 +33,11 @@ type EventRepository interface {
 	// ActiveEventsByCity returns up to limit events in the given city whose
 	// end is at or after now, earliest begin first.
 	ActiveEventsByCity(city string, now time.Time, limit int) ([]CityEvent, error)
+	// ByBoundsAndBeginRange returns every event beginning inside
+	// [minDate, maxDate] and the bounds, restricted to kinds when non-empty,
+	// ordered by begin then id. Unlike the pins window (which matches on
+	// end), the landing program lists events that have not started yet.
+	ByBoundsAndBeginRange(bounds Bounds, minDate, maxDate time.Time, kinds []Kind) ([]ProgramRow, error)
 }
 
 // EventIDEnd is a lightweight event reference carrying only the fields needed
