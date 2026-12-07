@@ -53,7 +53,10 @@
   // The list restarts on every query change and appends pages while the
   // reader scrolls. The effect only writes state it never reads, so it
   // cannot loop; appends are dropped if the query moved meanwhile.
-  const PAGE_SIZE = 12;
+  // Pages are fat because the per-kind cap masks most fetched events:
+  // the fill keeps fetching while the fold is uncovered, and 12-event
+  // pages made that chain crawl one round-trip at a time
+  const PAGE_SIZE = 50;
 
   // A row carries its reveal delay. One global queue hands out the time
   // slots: every row starts when the previous one does, whether it came
@@ -155,8 +158,11 @@
     return () => controller.abort();
   });
 
-  // When the sentinel sits inside the fold margin, load one more page;
-  // recall it after each append so a short page fills the screen on its own
+  // When the sentinel sits inside the fold margin, keep fetching pages and
+  // commit one merged batch: a re-render and a stagger wave per 12-row page
+  // would stutter the fill. The need is estimated up front (the sentinel
+  // does not move before the commit), ~40px per row, and a short estimate
+  // just gets picked up by the next fillToFold pass
   function fillToFold() {
     const sentinel = document.getElementById("program-sentinel");
     if (!sentinel) return;
@@ -167,13 +173,24 @@
     if (loading || !hasMore) return;
     loading = true;
     const keyBefore = resetKey;
-    const { items, hasMore: more } = await g.loadEventsPage(page + 1, PAGE_SIZE);
-    if (resetKey !== keyBefore) return;
-    results = [...results, ...queueRows(items)];
-    page += 1;
-    hasMore = more;
+    const sentinel = document.getElementById("program-sentinel");
+    const need = sentinel
+      ? Math.ceil((window.innerHeight + 600 - sentinel.getBoundingClientRect().top) / 40)
+      : PAGE_SIZE;
+    const batch: EventsResponse[] = [];
+    while (batch.length < need) {
+      const { items, hasMore: more } = await g.loadEventsPage(page + 1, PAGE_SIZE);
+      if (resetKey !== keyBefore) return;
+      batch.push(...items);
+      page += 1;
+      hasMore = more;
+      if (!more) break;
+    }
     loading = false;
-    fillToFold();
+    if (batch.length) {
+      results = [...results, ...queueRows(batch)];
+      fillToFold();
+    }
   }
 
   // Sentinel under the list: a page loads as soon as it comes near the
