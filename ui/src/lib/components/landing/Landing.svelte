@@ -58,13 +58,16 @@
   // pages made that chain crawl one round-trip at a time
   const PAGE_SIZE = 50;
 
-  // A row carries its reveal delay. One global queue hands out the time
-  // slots: every row starts when the previous one does, whether it came
-  // in the first page or in an append — the fetch batches stay invisible
+  // A row carries its reveal delay: the first viewport of each committed
+  // batch plays the cascade, the rest paints at once. Fat batches are the
+  // norm (the per-kind cap masks most fetched rows), so a full stagger
+  // would leave rows — mounted but transparent — waiting seconds to show
   type Row = EventsResponse & { delay: number };
 
+  const REVEAL_MAX = 24;
+  const REVEAL_STAGGER_MS = 7;
+
   let results = $state<Row[]>([]);
-  let revealCursor = 0;
 
   // One detail panel at a time, under the pressed row (SBB journey-list
   // behavior); toggling the open row folds it back
@@ -121,12 +124,10 @@
   }
 
   function queueRows(items: EventsResponse[]): Row[] {
-    const now = performance.now();
-    return items.map((event) => {
-      const start = Math.max(revealCursor, now);
-      revealCursor = start + 7;
-      return { ...event, delay: start - now };
-    });
+    return items.map((event, i) => ({
+      ...event,
+      delay: i < REVEAL_MAX ? i * REVEAL_STAGGER_MS : 0,
+    }));
   }
   let page = 0;
   let hasMore = $state(false);
@@ -147,7 +148,6 @@
     loading = true;
     g.loadEventsPage(1, PAGE_SIZE).then(({ items, hasMore: more }) => {
       if (controller.signal.aborted || resetKey !== nextKey) return;
-      revealCursor = performance.now();
       results = queueRows(items);
       page = 1;
       hasMore = more;
