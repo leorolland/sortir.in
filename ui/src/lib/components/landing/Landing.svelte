@@ -192,13 +192,32 @@
   });
 
   // Rows grouped under one header per day; today and tomorrow are named.
-  type DayGroup = { key: number; num: string; label: string; events: Row[]; moviesShown: number; moviesHidden: number };
+  type DayGroup = {
+    key: number;
+    num: string;
+    label: string;
+    events: Row[];
+    shown: Record<string, number>;
+    hidden: Record<string, number>;
+  };
 
-  // Films flood the program by sheer volume and would push everything else
-  // below the fold: ten a day stay listed, the rest hide behind a
-  // reveal button. Clicking it removes the masker for the whole session.
-  const MAX_MOVIES_PER_DAY = 10;
-  let moviesExpanded = $state(false);
+  // Categories flood the program by sheer volume and would push everything
+  // else below the fold: ten per kind and day stay listed, the rest hide
+  // behind a reveal button. Clicking it removes that kind's masker for the
+  // whole session. Unclassified events (dash mark) stay uncapped — there is
+  // no category name to put on the button.
+  const MAX_PER_KIND_PER_DAY = 10;
+  let expandedKinds = $state<Record<string, boolean>>({});
+
+  // Category names pluralize naively; a few are invariable in French
+  const INVARIABLE_KINDS = new Set(["Bien-être", "Solidarité", "Food & boissons"]);
+  const kindSingular = (label: string): string =>
+    INVARIABLE_KINDS.has(label) || !label.endsWith("s") ? label : label.slice(0, -1);
+  const kindPlural = (label: string): string =>
+    INVARIABLE_KINDS.has(label) || label.endsWith("s") ? label : `${label}s`;
+
+  const totalHidden = (group: DayGroup): number =>
+    Object.values(group.hidden).reduce((sum, count) => sum + count, 0);
 
   const dayFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   const dayNumFormat = new Intl.DateTimeFormat("fr-FR", { day: "2-digit" });
@@ -238,18 +257,20 @@
           num: dayNumFormat.format(date),
           label: (prefix + dayFormat.format(date)).toUpperCase(),
           events: [],
-          moviesShown: 0,
-          moviesHidden: 0,
+          shown: {},
+          hidden: {},
         };
         byKey.set(key, group);
         groups.push(group);
       }
-      if (event.kind === "movie" && !moviesExpanded) {
-        if (group.moviesShown >= MAX_MOVIES_PER_DAY) {
-          group.moviesHidden += 1;
+      const capped = event.kind in KIND_LABELS && !(event.kind in expandedKinds);
+      if (capped) {
+        const shown = group.shown[event.kind] ?? 0;
+        if (shown >= MAX_PER_KIND_PER_DAY) {
+          group.hidden[event.kind] = (group.hidden[event.kind] ?? 0) + 1;
           continue;
         }
-        group.moviesShown += 1;
+        group.shown[event.kind] = shown + 1;
       }
       group.events.push(event);
     }
@@ -413,7 +434,7 @@
           <header class="day-head">
             <span class="day-num" aria-hidden="true">{group.num}</span>
             <span class="day-label">{group.label}</span>
-            <span class="day-count">{group.events.length + group.moviesHidden}</span>
+            <span class="day-count">{group.events.length + totalHidden(group)}</span>
           </header>
           {#each group.events as event, i (event.id)}
             <button
@@ -490,12 +511,20 @@
               </div>
             {/if}
           {/each}
-          {#if group.moviesHidden > 0}
-            <button type="button" class="movies-reveal" onclick={() => (moviesExpanded = true)}>
-              <span class="movies-reveal-count">{group.moviesHidden}</span>
-              {group.moviesHidden === 1 ? "film masqué" : "films masqués"} - Afficher
+          {#each Object.entries(group.hidden) as [kind, count] (kind)}
+            <button
+              type="button"
+              class="movies-reveal"
+              onclick={() => (expandedKinds[kind] = true)}
+            >
+              <span class="movies-reveal-count">{count}</span>
+              {#if count === 1}
+                {kindSingular(kindLabel(kind))} masqué - Afficher
+              {:else}
+                {kindPlural(kindLabel(kind))} masqués - Afficher
+              {/if}
             </button>
-          {/if}
+          {/each}
         {/each}
       </section>
     {:else if searchedOnce && !loading}
@@ -816,8 +845,9 @@
     border-left: 2px solid #e30613;
   }
 
-  /* Masked-films reveal: a quiet timetable row closing the day group,
-     text aligned on the title column; the count takes the accent red */
+  /* Masked-category reveal: a quiet timetable row closing the day group,
+     text aligned on the title column; the count takes the accent red.
+     One per masked kind, stacked at the foot of the day */
   .movies-reveal {
     display: block;
     width: 100%;
