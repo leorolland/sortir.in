@@ -519,9 +519,9 @@
             >
               <span class="movies-reveal-count">{count}</span>
               {#if count === 1}
-                {kindSingular(kindLabel(kind))} masqué - Afficher
+                autre {kindSingular(kindLabel(kind))} - Afficher
               {:else}
-                {kindPlural(kindLabel(kind))} masqués - Afficher
+                autres {kindPlural(kindLabel(kind))} - Afficher
               {/if}
             </button>
           {/each}
