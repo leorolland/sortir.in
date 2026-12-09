@@ -26,6 +26,10 @@ func initServices(app *pocketbase.PocketBase) {
 	app.Store().Set("pinsService", application.NewPins(eventRepository))
 	app.Store().Set("programService", application.NewProgram(eventRepository))
 	app.Store().Set("eventRepository", eventRepository)
+
+	placeRepository := repository.NewPlaceRepository(dbGetter)
+	app.Store().Set("placeRepository", placeRepository)
+	app.Store().Set("placesService", application.NewPlaces(placeRepository))
 }
 
 func bindRoutes(app *pocketbase.PocketBase) {
@@ -35,7 +39,9 @@ func bindRoutes(app *pocketbase.PocketBase) {
 		// catch-all regardless of registration order (ADR 0012).
 		se.Router.GET("/{path...}", apis.Static(ui.BuildDirFS, true)).Bind(apis.Gzip())
 		se.Router.PUT("/api/events", requests.PutEvents)
+		se.Router.PUT("/api/places", requests.PutPlaces)
 		se.Router.GET("/api/pins", requests.GetPins)
+		se.Router.GET("/api/places", requests.GetPlaces)
 		se.Router.GET("/api/program", requests.GetProgram).Bind(apis.Gzip())
 		se.Router.GET("/api/version", requests.GetVersion)
 		se.Router.GET("/e/{id}", requests.GetEventPage).Bind(apis.Gzip())

@@ -6,6 +6,7 @@ import { createFestivalPinSVG } from "./FestivalPinSVG";
 import { createPartyPinSVG } from "./PartyPinSVG";
 import { createMarketPinSVG } from "./MarketPinSVG";
 import { PIN_PIXEL_RATIO } from "./PinShape";
+import { PLACE_PIXEL_RATIO } from "./PlacePinEmoji";
 
 // Modern flat palette (Apple system colors), all high-contrast with white glyphs
 const PIN_COLORS = {
@@ -29,6 +30,10 @@ export const pinSVGs = {
   market: createMarketPinSVG(PIN_COLORS.market),
 };
 
+// Raw emoji markers for permanent places (PlacePinEmoji.ts): registered as
+// `place-<name>` images, rendered under the event pins.
+export { createPlacePinEmoji, placeEmojis } from "./PlacePinEmoji";
+
 // Exporte les fonctions de création pour une utilisation personnalisée
 export {
   createDefaultPinSVG,
@@ -41,4 +46,4 @@ export {
 };
 
 // Exporte les couleurs pour une utilisation externe
-export { PIN_COLORS, PIN_PIXEL_RATIO };
+export { PIN_COLORS, PIN_PIXEL_RATIO, PLACE_PIXEL_RATIO };

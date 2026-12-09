@@ -30,13 +30,20 @@ several events that may disagree on the place name.
   word; cap at 3 words / 24 runes (ellipsis); title-case, keeping stop words
   lowercase; street addresses (leading number or street word) and single
   generic words ("Place") yield no label.
-- **Rendering is one extra MapLibre symbol layer** (`event_labels`): a
-  shared nine-patch white pill image (`label-bg`, corners outside the
-  stretch bands) stretched around the text with `icon-text-fit: both`,
-  `text-offset` centering it on the balloon head (15.5px above the anchor).
-  MapLibre collision declutters overlapping labels; labeled pins stay
-  clickable through the same click handler (both layers queried). Pins
-  without label render exactly as before.
+- **Rendering (amended 09.12.2026: title merged into the pin symbol)**: the
+  title rides the `event_points` symbol itself as plain bold text hanging
+  under the balloon tip (`text-anchor: top`) — no pill, no separate layer.
+  Icon and text are placed as one unit against MapLibre's shared collision
+  index, and `text-optional` keeps the balloon visible when the title
+  loses the space. Labeled pins stay clickable through the same click
+  handler (the merged layer only). Pins without label render exactly as
+  before. When two close titles collide, placement order (ascending
+  `symbol-sort-key` on latitude) gives the label to the southern pin: its
+  title hangs into free space below both pins, so it reads as belonging
+  to the right one. (Original design: a nine-patch white pill image
+  stretched around the text with `icon-text-fit: both` in a dedicated
+  `event_labels` layer — dropped because a symbol can carry only one
+  icon, and because separate layers let a label survive without its pin.)
 
 ## Consequences
 
@@ -44,7 +51,7 @@ several events that may disagree on the place name.
 - The heuristic is French-oriented; English names only get the generic
   casing/cap rules. Bad source data (addresses in `place`) renders as
   plain pins instead of noise labels.
-- The pill covers the pin's glyph: the kind stays readable through the
-  balloon color, not the glyph.
+- The plain title sits under the balloon tip instead of covering the
+  glyph; the kind stays readable through the balloon color and glyph.
 - Adding a source that emits clean venue names in `place` instantly gets
   labels for free; no schema migration (label is derived, never stored).

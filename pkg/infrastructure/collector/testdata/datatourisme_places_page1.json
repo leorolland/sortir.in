@@ -1,0 +1,91 @@
+{
+  "hits": {
+    "total": { "value": 4, "relation": "eq" },
+    "hits": [
+      {
+        "_source": {
+          "uri": "https://data.datatourisme.fr/31/6b0e7318-9405-3965-8e97-c9517c6e3436",
+          "label": { "@fr": "Musée de la forge et des anciens métiers", "@en": "Forge museum" },
+          "type": [
+            "https://www.datatourisme.fr/ontology/core#PointOfInterest",
+            "https://www.datatourisme.fr/ontology/core#PlaceOfInterest",
+            "https://www.datatourisme.fr/ontology/core#CulturalSite",
+            "https://www.datatourisme.fr/ontology/core#Museum"
+          ],
+          "hasDescription": {
+            "description": { "@fr": "Un musée consacré à la forge et aux anciens métiers." },
+            "shortDescription": { "@fr": "Musée de la forge." }
+          },
+          "isLocatedAt": {
+            "geo": { "latitude": 44.38801566, "longitude": 2.33531184 },
+            "address": {
+              "streetAddress": ["60, Rue du Riu"],
+              "postalCode": "12390",
+              "hasAddressCity": { "label": { "@fr": "Belcastel" } }
+            }
+          },
+          "hasContact": [
+            { "legalName": "Maison de la Forge", "telephone": "+33 5 65 29 89 72", "homepage": "https://maisondelaforge.example.fr/" },
+            { "legalName": "Office de tourisme", "homepage": "https://tourisme.example.fr/" }
+          ]
+        },
+        "sort": [1796601600000, "https://data.datatourisme.fr/31/6b0e7318-9405-3965-8e97-c9517c6e3436"]
+      },
+      {
+        "_source": {
+          "uri": "https://data.datatourisme.fr/31/9f2c11ad-2b0e-4a41-9e31-0f5f4b9dc9a1",
+          "label": { "@fr": "Piscine Pontoise" },
+          "type": [
+            "https://www.datatourisme.fr/ontology/core#PointOfInterest",
+            "https://www.datatourisme.fr/ontology/core#PlaceOfInterest",
+            "https://www.datatourisme.fr/ontology/core#SportsAndLeisurePlace",
+            "https://www.datatourisme.fr/ontology/core#SwimmingPool"
+          ],
+          "hasDescription": {
+            "description": { "@fr": "Située au cœur du Quartier Latin, la piscine Pontoise est un centre nautique remarquable construit dans les années 1930. Elle accueille les nageurs dans un bassin de 33 mètres étoilé d'une verrière d'origine, témoignage de l'architecture Art déco parisienne. Ses galeries sur trois niveaux, ses cabines équipées en boiseries et son plongeoir de cinq mètres en font un lieu d'entraînement apprécié des sportifs comme des familles. Le centre propose des créneaux de natation libre, des cours collectifs d'aquagym, des leçons de natation pour les enfants et des séances de perfectionnement de la nage pour les adultes. Un espace de bienvenue avec sauna complète l'offre, et les maître-nageurs surveillent l'ensemble des bassins en continu. La piscine est desservie par le métro Maubert-Mutualité et reste ouverte tard le soir en semaine, ce qui la rend pratique pour une nage après le travail. L'accès se fait au tarif municipal, avec des abonnements mensuels et annuels avantageux pour les habitants du cinquième arrondissement." }
+          },
+          "isLocatedAt": {
+            "geo": { "latitude": 48.845894, "longitude": 2.346908 },
+            "address": {
+              "streetAddress": ["19 rue de Pontoise"],
+              "postalCode": "75005",
+              "hasAddressCity": { "label": { "@fr": "Paris" } }
+            }
+          },
+          "hasContact": { "legalName": "Ville de Paris", "telephone": "+33 1 55 42 77 88" }
+        },
+        "sort": [1796515200000, "https://data.datatourisme.fr/31/9f2c11ad-2b0e-4a41-9e31-0f5f4b9dc9a1"]
+      },
+      {
+        "_source": {
+          "uri": "https://data.datatourisme.fr/31/aaa11111-event-doc",
+          "label": { "@fr": "Nuit des musées" },
+          "type": [
+            "https://www.datatourisme.fr/ontology/core#PointOfInterest",
+            "https://www.datatourisme.fr/ontology/core#CulturalSite",
+            "https://www.datatourisme.fr/ontology/core#EntertainmentAndEvent"
+          ],
+          "isLocatedAt": {
+            "geo": { "latitude": 45.0, "longitude": 4.0 }
+          }
+        },
+        "sort": [1796428800000, "https://data.datatourisme.fr/31/aaa11111-event-doc"]
+      },
+      {
+        "_source": {
+          "uri": "https://data.datatourisme.fr/31/bbb22222-no-geo",
+          "label": { "@fr": "Jardin sans géolocalisation" },
+          "type": [
+            "https://www.datatourisme.fr/ontology/core#PlaceOfInterest",
+            "https://www.datatourisme.fr/ontology/core#NaturalHeritage",
+            "https://www.datatourisme.fr/ontology/core#ParkAndGarden"
+          ],
+          "isLocatedAt": {
+            "address": { "postalCode": "92150", "hasAddressCity": { "label": { "@fr": "Suresnes" } } }
+          }
+        },
+        "sort": [1796342400000, "https://data.datatourisme.fr/31/bbb22222-no-geo"]
+      }
+    ]
+  }
+}

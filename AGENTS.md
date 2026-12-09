@@ -17,14 +17,16 @@ time range (Aujourd'hui / Demain / Cette semaine).
 cmd/
   main.go            server entrypoint (PocketBase + migrations + routes + crons)
   populate/          one-shot population CLI: runs collectors over French cities,
-                     pushes events to PUT /api/events (server must be running)
+                     pushes events to PUT /api/events; `populate places` runs the
+                     slow nationwide permanent-places collection (ADR 0016)
 pkg/
   application/       domain layer: interfaces (EventRepository, PinsService,
-                     Collector), services (pins, populator), Event model and
+                     Collector, PlaceRepository, PlacesService, PlaceCollector),
+                     services (pins, populator), Event/Place models and
                      validation, mocks/ (mockgen — regenerate with make generate)
   infrastructure/
     server/          HTTP wiring: routes, request handlers, expired-events cron
-    repository/      dbx/SQLite queries against the events table
+    repository/      dbx/SQLite queries against the events and places tables
     collector/       event sources (bobine, allevents, opendata Paris, random)
     client/pb/       HTTP client used by cmd/populate
 migrations/          PocketBase Go migrations (run on server start)
@@ -32,7 +34,8 @@ ui/                  SvelteKit app (Svelte 5 runes), embedded via ui/embed.go
   src/lib/components/MapView.svelte   map + layers + stores wiring (core file)
   src/lib/components/pins/svg/        map pin SVGs — see README.md there before
                                       regenerating or adding pins
-  src/lib/stores/    pins (map aggregates) and events (lists)
+  src/lib/stores/    pins (map aggregates), places (permanent venues) and
+                     events (lists)
   src/lib/utils/dateUtils.ts          range windows + date formatting
 docs/adr/            architecture decision records — read before changing the
                      areas they cover; new significant decisions get a new ADR
@@ -51,6 +54,7 @@ pb_data/             local dev database (gitignored, disposable)
 | UI checks | `cd ui && npx svelte-check` |
 | UI typegen (after schema changes) | `cd ui && pnpm run typegen` |
 | Populate local DB | `go run cmd/populate/populate.go <city_limit>` (needs :8090 up) |
+| Populate permanent places | `go run cmd/populate/populate.go places` (slow, nationwide, needs :8090 up) |
 
 Integration tests (`test/integration/`) spin a real PocketBase on
 127.0.0.1:8035 — they are part of `go test ./...`.
@@ -74,9 +78,16 @@ These are decided and documented in `docs/adr/` — do not silently deviate:
 - **Pins are aggregates**: `/api/pins` groups events by (location, kind) into
   `Pin{loc, kind, amount}` (pkg/application/pins.go); the UI resolves full
   events per location only when a pin is clicked.
+- **Places are permanent, one pin per venue** (ADR 0016): the `places`
+  collection holds date-less venues collected rarely (`populate places`,
+  DATAtourisme open data + one Wikidata SPARQL download per run for the
+  fame 1-5); `/api/places` filters by bounds only — no date window — and
+  each `PlacePin` carries its whole popup data, ordered by fame DESC. They
+  render under the event pins as raw emoji markers (size + zoom threshold
+  per fame tier), outside the `quoi` filter.
 - **`Event.IsValid`** (pkg/application/event.go) rejects events that already
   ended or span more than 15 days. Upsert key: unique index on
-  `(name, begin, end)`.
+  `(name, begin, end)`. Places upsert on `url`.
 - **Expired events** are deleted every minute by the cron in
   pkg/infrastructure/server/pocketbase.go.
 

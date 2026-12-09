@@ -1,0 +1,190 @@
+{
+ "head": {
+  "vars": [
+   "itemLabel",
+   "lat",
+   "lon",
+   "sl"
+  ]
+ },
+ "results": {
+  "bindings": [
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "palais du Louvre",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "48.861028"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "2.335886"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "39"
+    }
+   },
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "Cambriolage du musée du Louvre en 2025",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "48.85947281384"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "2.336669590322"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "39"
+    }
+   },
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "Musée du Louvre",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "48.86111111111"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "2.335833333333"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "171"
+    }
+   },
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "château de Chambord",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "47.61611111111"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "1.517222222222"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "55"
+    }
+   },
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "Parc Disneyland",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "48.872608"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "2.776747"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "25"
+    }
+   },
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "tour Eiffel",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "48.858296"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "2.294479"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "193"
+    }
+   },
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "basilique du Sacré-Cœur de Montmartre",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "48.88665"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "2.34295"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "61"
+    }
+   },
+   {
+    "itemLabel": {
+     "type": "literal",
+     "value": "Disneyland Paris",
+     "xml:lang": "fr"
+    },
+    "lat": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "48.86871944444"
+    },
+    "lon": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+     "type": "literal",
+     "value": "2.7818"
+    },
+    "sl": {
+     "datatype": "http://www.w3.org/2001/XMLSchema#int",
+     "type": "literal",
+     "value": "58"
+    }
+   }
+  ]
+ }
+}

@@ -1,5 +1,12 @@
 import { writable } from "svelte/store";
 import type { DateWindow } from "#lib/utils/dateUtils";
+import {
+  EAGER_LOAD_FACTOR,
+  expandBounds,
+  type MapBounds,
+} from "#lib/utils/bounds";
+
+export type { MapBounds };
 
 export type Pin = {
   loc: {
@@ -22,34 +29,6 @@ export type FocusedPin = {
   };
   kind?: string;
 };
-
-export interface MapBounds {
-  getNorth(): number;
-  getSouth(): number;
-  getEast(): number;
-  getWest(): number;
-}
-
-// Eager loading: fetch pins for a larger area than displayed so that pins
-// are already on screen when a pan finishes, instead of spawning. A factor
-// of 3 spans one extra screen on each side (9x the visible area)
-const EAGER_LOAD_FACTOR = 3;
-
-function expandBounds(bounds: MapBounds, factor: number): MapBounds {
-  const centerLat = (bounds.getNorth() + bounds.getSouth()) / 2;
-  const centerLng = (bounds.getEast() + bounds.getWest()) / 2;
-  const latSpan = (bounds.getNorth() - bounds.getSouth()) * factor;
-  const lngSpan = (bounds.getEast() - bounds.getWest()) * factor;
-
-  // Clamp to valid coordinate ranges: an expanded view can overshoot the
-  // poles or the antimeridian, and the API expects bounded coordinates
-  return {
-    getNorth: () => Math.min(90, centerLat + latSpan / 2),
-    getSouth: () => Math.max(-90, centerLat - latSpan / 2),
-    getEast: () => Math.min(180, centerLng + lngSpan / 2),
-    getWest: () => Math.max(-180, centerLng - lngSpan / 2),
-  };
-}
 
 function createPinsStore() {
   const { subscribe, set } = writable<Pin[]>([]);
