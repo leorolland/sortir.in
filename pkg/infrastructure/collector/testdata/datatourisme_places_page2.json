@@ -1,0 +1,27 @@
+{
+  "hits": {
+    "total": { "value": 4, "relation": "eq" },
+    "hits": [
+      {
+        "_source": {
+          "uri": "https://data.datatourisme.fr/31/cccc3333-park",
+          "label": { "@fr": "Jardin des Plantes" },
+          "type": [
+            "https://www.datatourisme.fr/ontology/core#PlaceOfInterest",
+            "https://www.datatourisme.fr/ontology/core#NaturalHeritage",
+            "https://www.datatourisme.fr/ontology/core#ParkAndGarden"
+          ],
+          "isLocatedAt": {
+            "geo": { "latitude": 48.843993, "longitude": 2.359857 },
+            "address": {
+              "streetAddress": ["57 rue Cuvier"],
+              "postalCode": "75005",
+              "hasAddressCity": { "label": { "@fr": "Paris" } }
+            }
+          }
+        },
+        "sort": [1796256000000, "https://data.datatourisme.fr/31/cccc3333-park"]
+      }
+    ]
+  }
+}

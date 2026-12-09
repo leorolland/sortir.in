@@ -142,6 +142,9 @@ type dataTourismeGeo struct {
 	Longitude float64 `json:"longitude"`
 }
 
+// dataTourismeAddress mirrors one postal address. The schema allows an
+// address (and a location) to be a list — a POI at several addresses — so
+// the unmarshal takes the first entry instead of failing the whole page.
 type dataTourismeAddress struct {
 	Street addressLines `json:"streetAddress"`
 	Postal flexString   `json:"postalCode"`
@@ -151,9 +154,59 @@ type dataTourismeAddress struct {
 	Locality flexString `json:"addressLocality"`
 }
 
+func (a *dataTourismeAddress) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		return nil
+	}
+	type plain dataTourismeAddress
+	var single plain
+	if err := json.Unmarshal(b, &single); err == nil {
+		*a = dataTourismeAddress(single)
+		return nil
+	}
+	var list []plain
+	if err := json.Unmarshal(b, &list); err == nil {
+		if len(list) > 0 {
+			*a = dataTourismeAddress(list[0])
+		}
+		return nil
+	}
+	return fmt.Errorf("unsupported address shape: %.60s", b)
+}
+
 type dataTourismeLocation struct {
 	Geo     *dataTourismeGeo     `json:"geo"`
 	Address *dataTourismeAddress `json:"address"`
+}
+
+func (l *dataTourismeLocation) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		return nil
+	}
+	type plain struct {
+		Geo     *dataTourismeGeo      `json:"geo"`
+		Address *dataTourismeAddress  `json:"address"`
+	}
+	var single plain
+	if err := json.Unmarshal(b, &single); err == nil {
+		*l = dataTourismeLocation(single)
+		return nil
+	}
+	var list []plain
+	if err := json.Unmarshal(b, &list); err == nil {
+		// Several locations: prefer the first one carrying coordinates
+		for _, entry := range list {
+			if entry.Geo != nil {
+				*l = dataTourismeLocation(entry)
+				return nil
+			}
+		}
+		if len(list) > 0 {
+			*l = dataTourismeLocation(list[0])
+		}
+		return nil
+	}
+	return fmt.Errorf("unsupported location shape: %.60s", b)
 }
 
 // dataTourismeOccurrence mirrors takesPlaceAt entries; the times are local
@@ -173,9 +226,11 @@ type dataTourismeRepresentation struct {
 }
 
 // dataTourismeContact mirrors hasContact entries; the homepage carries the
-// original page of the event on the publisher's website.
+// original page of the event on the publisher's website, the telephone the
+// venue contact number.
 type dataTourismeContact struct {
 	Homepage flexString `json:"homepage"`
+	Phone    flexString `json:"telephone"`
 }
 
 type dataTourismeEvent struct {

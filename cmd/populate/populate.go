@@ -10,13 +10,26 @@ import (
 	"github.com/leorolland/sortir.in/pkg/infrastructure/collector"
 )
 
+const serverURL = "http://localhost:8090"
+
 func main() {
 	if len(os.Args) < 2 {
-		slog.Error("Missing limit argument. Usage: populate <limit>")
+		slog.Error("Missing argument. Usage: populate <city_limit> | populate places")
 		os.Exit(1)
 	}
 
-	limit, err := strconv.Atoi(os.Args[1])
+	if os.Args[1] == "places" {
+		populatePlaces()
+		return
+	}
+
+	populateEvents(os.Args[1])
+}
+
+// populateEvents runs the fast event collection over the first <limit>
+// cities of the iterator.
+func populateEvents(limitArg string) {
+	limit, err := strconv.Atoi(limitArg)
 	if err != nil {
 		slog.Error("Invalid limit argument. Must be an integer", "error", err)
 		os.Exit(1)
@@ -32,7 +45,7 @@ func main() {
 		collector.NewJDSCollector(),
 	)
 
-	eventSaver := pb.NewPBClient("http://localhost:8090")
+	eventSaver := pb.NewPBClient(serverURL)
 	populator := application.NewPopulator(compositeCollector, eventSaver)
 
 	globalPopulator := application.NewGlobalPopulator(collector.NewMarchesDeFranceCollector(), eventSaver)
@@ -66,4 +79,18 @@ func main() {
 	}
 
 	slog.Info("All locations processed", "count", locationsProcessed)
+}
+
+// populatePlaces runs the slow permanent-places collection: one crawl of
+// the DATAtourisme open-data POIs (open license), saved to PUT /api/places.
+// It is meant to be run rarely (the dataset barely changes); see ADR 0016.
+func populatePlaces() {
+	saver := pb.NewPBClient(serverURL)
+	populator := application.NewPlacePopulator(collector.NewDataTourismePlacesCollector(), saver)
+
+	slog.Info("Populating permanent places")
+	if err := populator.PopulateAll(); err != nil {
+		slog.Error("Failed to populate places", "error", err)
+		os.Exit(1)
+	}
 }

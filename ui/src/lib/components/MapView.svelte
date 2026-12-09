@@ -15,12 +15,14 @@
   import SymbolLayer from "svelte-maplibre/SymbolLayer.svelte";
   import Popup from "svelte-maplibre/Popup.svelte";
   import { pinsStore, type FocusedPin, type Pin } from "#lib/stores/pins";
+  import { placesStore, type PlacePin } from "#lib/stores/places";
   import "maplibre-gl/dist/maplibre-gl.css";
   import type { Map as MaplibreMap, Popup as MaplibrePopup } from "maplibre-gl";
   import { GeolocateControl } from "maplibre-gl";
   import SwissChrome from "#lib/components/map/SwissChrome.svelte";
-  import { pinsToGeoJSON } from "#lib/utils/geoJsonUtils";
+  import { pinsToGeoJSON, placePinsToGeoJSON } from "#lib/utils/geoJsonUtils";
   import EventPopup from "#lib/components/EventPopup.svelte";
+  import PlacePopup from "#lib/components/PlacePopup.svelte";
   import type { EventsResponse } from "#lib/pocketbase/generated-types";
   import { theme } from "#lib/theme.svelte";
   import {
@@ -28,14 +30,13 @@
     type FilterState,
   } from "#lib/components/filters/filter-state.svelte";
   import AppVersion from "#lib/components/AppVersion.svelte";
-  import { pinSVGs, PIN_PIXEL_RATIO } from "#lib/components/pins/svg";
   import {
-    LABEL_BACKGROUND_CONTENT,
-    LABEL_BACKGROUND_IMAGE,
-    LABEL_BACKGROUND_STRETCH,
-    LABEL_BACKGROUND_STRETCH_Y,
-    createLabelBackgroundSVG,
-  } from "#lib/components/pins/svg/LabelBackground";
+    pinSVGs,
+    createPlacePinEmoji,
+    placeEmojis,
+    PIN_PIXEL_RATIO,
+    PLACE_PIXEL_RATIO,
+  } from "#lib/components/pins/svg";
   import { untrack } from "svelte";
   import { get } from "svelte/store";
   import {
@@ -92,6 +93,7 @@
     ? "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
     : "/basemaps/positron-swiss.json";
   let geoJsonData = $state(pinsToGeoJSON([]));
+  let placeGeoJsonData = $state(placePinsToGeoJSON([]));
   let initialized = $state(false);
   let place = $state<Place>({});
   let zoom = $state<number>(0);
@@ -102,6 +104,25 @@
     initialView.pin ? { loc: initialView.pin } : null
   );
   let popupOpen = $state(false);
+
+  // Place focused in its popup. Ephemeral (not in the URL): place pins are
+  // a background layer, not part of the shareable event focus (ADR 0016).
+  let selectedPlace = $state<PlacePin | null>(null);
+  let placePopupOpen = $state(false);
+
+  // One symbol layer per fame tier, iterated ascending: MapLibre's
+  // collision placement walks the style from the TOP layer down (the
+  // topmost symbol claims space first), so fame 5 — painted last, on
+  // top — also claims collision space first and the least known emoji is
+  // the one that hides when two are visually close (icon-allow-overlap
+  // off). The whole family sits under the event layers (template order).
+  const PLACE_FAME_TIERS: { fame: number; minzoom: number; iconSize: number }[] = [
+    { fame: 1, minzoom: 15, iconSize: 0.55 },
+    { fame: 2, minzoom: 15, iconSize: 0.7 },
+    { fame: 3, minzoom: 13, iconSize: 0.9 },
+    { fame: 4, minzoom: 12, iconSize: 1.15 },
+    { fame: 5, minzoom: 10, iconSize: 1.4 },
+  ];
 
   const eventsOnScreen = $derived(
     pins.reduce((sum, pin) => sum + pin.amount, 0)
@@ -303,6 +324,8 @@
 
   // Click on a suggestion: same behavior as a direct click on the pin.
   function focusEvent(event: EventsResponse) {
+    // Focusing an event dismisses a place popup, if any
+    selectedPlace = null;
     pinClicked({ lat: event.loc.lat, lon: event.loc.lon }, event.kind);
   }
 
@@ -310,6 +333,25 @@
     if (!selectedPin) return;
     selectedPin = null;
     syncUrl("replace");
+  }
+
+  // Focus a place pin: opens the place popup and dismisses the event one.
+  // On touch, same bring-above-the-sheet move as event pins.
+  function placeClicked(placePin: PlacePin) {
+    if (selectedPin) {
+      selectedPin = null;
+      syncUrl("replace");
+    }
+    selectedPlace = placePin;
+
+    if (!map || !isTouchDevice()) return;
+
+    map.flyTo({
+      center: [placePin.loc.lon, placePin.loc.lat],
+      duration: 300,
+      freezeElevation: true,
+      offset: [0, -window.innerHeight * 0.3],
+    });
   }
 
   // Outside clicks close the popup inside svelte-maplibre, and on touch the
@@ -321,6 +363,15 @@
 
   $effect(() => {
     if (!popupOpen && selectedPin) clearPinSelection();
+  });
+
+  // Same contract for the place popup (no URL to sync)
+  $effect(() => {
+    placePopupOpen = selectedPlace !== null;
+  });
+
+  $effect(() => {
+    if (!placePopupOpen && selectedPlace) selectedPlace = null;
   });
 
   // A focused pin is the center of attention — whether it came from a map
@@ -374,31 +425,18 @@
       img.src = url;
     });
 
-    loadLabelBackgroundImage();
-  }
+    placeEmojis().forEach(([name, emoji]) => {
+      const img = new Image();
+      img.onload = () => {
+        if (map && !map.hasImage(`place-${name}`)) {
+          map.addImage(`place-${name}`, img, {
+            pixelRatio: PLACE_PIXEL_RATIO,
+          });
+        }
+      };
 
-  // Nine-patch white pill stretched around each pin's label text
-  // (icon-text-fit in the event_labels layer).
-  function loadLabelBackgroundImage() {
-    if (!map) return;
-
-    const img = new Image();
-    img.onload = () => {
-      if (map && !map.hasImage(LABEL_BACKGROUND_IMAGE)) {
-        map.addImage(LABEL_BACKGROUND_IMAGE, img, {
-          pixelRatio: PIN_PIXEL_RATIO,
-          stretchX: LABEL_BACKGROUND_STRETCH,
-          stretchY: LABEL_BACKGROUND_STRETCH_Y,
-          content: LABEL_BACKGROUND_CONTENT,
-        });
-      }
-    };
-
-    const blob = new Blob([createLabelBackgroundSVG()], {
-      type: "image/svg+xml",
+      img.src = createPlacePinEmoji(emoji);
     });
-    const url = URL.createObjectURL(blob);
-    img.src = url;
   }
 
   // The pin properties carry the authoritative location (the events filter
@@ -415,19 +453,6 @@
     }
   }
 
-  // The label pill must render UNDER its balloon. Template order adds it on
-  // top, so flip the z-order explicitly once both layers exist. moveLayer is
-  // idempotent; guarded by the current style order.
-  function orderLabelLayerUnderPins() {
-    if (!map || !map.getLayer("event_labels") || !map.getLayer("event_points"))
-      return;
-
-    const ids = (map.getStyle().layers ?? []).map((l) => l.id);
-    if (ids.indexOf("event_labels") > ids.indexOf("event_points")) {
-      map.moveLayer("event_labels", "event_points");
-    }
-  }
-
   async function updatePins() {
     if (!map) return;
 
@@ -438,12 +463,13 @@
       : getDateWindow(filters.range);
     await pinsStore.loadPins(map.getBounds(), window);
     eventsStore.getEventsInBounds(map.getBounds(), window);
+    // Places are permanent: same bounds, no date window
+    placesStore.loadPlaces(map.getBounds());
 
     // geoJsonData is derived from the pins store (and the kind filter) by
     // the effect below — no direct assignment here
 
     updatePlace();
-    orderLabelLayerUnderPins();
   }
 
   $effect(() => {
@@ -451,7 +477,6 @@
 
     map.on("moveend", updatePins);
     map.on("load", loadPinImages);
-    map.on("load", orderLabelLayerUnderPins);
     map.on("movestart", handleMoveStart);
 
     // MapLibre only resizes on window resize: keep the canvas in sync with
@@ -463,21 +488,41 @@
     const handleMapClick = (e: any) => {
       if (!map) return;
 
+      // One query across every symbol family: queryRenderedFeatures
+      // orders by style order (topmost first), so a balloon covering a
+      // place emoji wins the click.
       const features = map.queryRenderedFeatures(e.point, {
-        layers: ["event_points", "event_labels"],
+        layers: [
+          "event_points",
+          ...PLACE_FAME_TIERS.map((tier) => `place_fame_${tier.fame}`).reverse(),
+        ],
       });
 
       if (features.length > 0) {
         const feature = features[0];
         if (feature.geometry && feature.geometry.type === "Point") {
           const focusedLoc = pinLocFromFeature(feature);
+          if (!focusedLoc) return;
 
-          if (focusedLoc) {
+          if (feature.layer.id.startsWith("place_fame_")) {
+            placeClicked({
+              loc: focusedLoc,
+              kind: feature.properties?.kind,
+              name: feature.properties?.name,
+              address: feature.properties?.address,
+              description: feature.properties?.description,
+              phone: feature.properties?.phone,
+              website: feature.properties?.website,
+              fame: feature.properties?.fame ?? 1,
+            });
+          } else {
+            selectedPlace = null;
             pinClicked(focusedLoc, feature.properties?.kind);
           }
         }
       } else {
         clearPinSelection();
+        selectedPlace = null;
       }
     };
 
@@ -502,7 +547,6 @@
     return () => {
       map?.off("moveend", updatePins);
       map?.off("load", loadPinImages);
-      map?.off("load", orderLabelLayerUnderPins);
       map?.off("movestart", handleMoveStart);
       map?.off("click", handleMapClick);
       containerObserver.disconnect();
@@ -600,6 +644,12 @@
       geoJsonData = pinsToGeoJSON(declutterLabels(pins));
     }
   });
+
+  // Places: no kind filter (they are not event categories), no decluttering
+  // (no labels), no zoom-dependent geometry — just the store mapped as-is.
+  $effect(() => {
+    placeGeoJsonData = placePinsToGeoJSON($placesStore);
+  });
 </script>
 
 <div class="map-container" class:legacy={theme.legacy}>
@@ -628,6 +678,79 @@
     bind:map
     zoomOnDoubleClick={true}
   >
+    <!-- Collision priority on this map is MapLibre's placement order,
+         which walks the style from the TOP layer down: the topmost symbol
+         layer claims space first, so paint order and win order coincide.
+         Template order, bottom to top: places (yield to everything,
+         tiers 1→5 so the most famous paints on top and claims space
+         first), then cluster circles and event balloons over them, then
+         the cluster count text, which nothing may cover. -->
+    <!-- Places: a discreet layer outside the event cycle — no clusters,
+         no date window (ADR 0016). One layer per fame tier: size and
+         zoom threshold both grow with fame. -->
+    <GeoJSON id="places" data={placeGeoJsonData}>
+      {#each PLACE_FAME_TIERS as { fame, minzoom, iconSize }}
+        <!-- One symbol = emoji + name: MapLibre places icon and text as
+             a unit, so a symbol hidden by collision takes its label with
+             it — no orphan labels, no label without emoji. -->
+        <SymbolLayer
+          id={`place_fame_${fame}`}
+          minzoom={minzoom}
+          hoverCursor="pointer"
+          filter={["==", ["get", "fame"], fame]}
+          layout={{
+            "icon-image": [
+              "match",
+              ["get", "kind"],
+              "museum",
+              "place-museum",
+              "culture",
+              "place-culture",
+              "leisure",
+              "place-leisure",
+              "nature",
+              "place-nature",
+              "heritage",
+              "place-heritage",
+              "place-default",
+            ],
+            "icon-size": iconSize,
+            "icon-allow-overlap": false,
+            "icon-anchor": "center",
+            // Within a tier fame is equal: the shortest name places first
+            // and wins collisions — "Le Vieux Port" over "Balade du
+            // Vieux-Port au stade nautique Florence Arthaud". Verbose
+            // compound names are almost never the emblematic one.
+            "symbol-sort-key": ["length", ["get", "name"]],
+            "text-field": ["get", "name"],
+            "text-font": ["Open Sans Regular"],
+            "text-size": 10,
+            "text-anchor": "top",
+            "text-offset": [
+              "interpolate",
+              ["linear"],
+              ["get", "fame"],
+              1,
+              ["literal", [0, 0.8]],
+              2,
+              ["literal", [0, 0.9]],
+              3,
+              ["literal", [0, 1.0]],
+              4,
+              ["literal", [0, 1.2]],
+              5,
+              ["literal", [0, 1.5]],
+            ],
+            "text-allow-overlap": false,
+          }}
+          paint={{
+            "icon-opacity": 0.75,
+            "text-color": "#000000",
+          }}
+        ></SymbolLayer>
+      {/each}
+    </GeoJSON>
+
     <GeoJSON
       id="events"
       data={geoJsonData}
@@ -677,25 +800,14 @@
       ></CircleLayer>
 
       <SymbolLayer
-        id="cluster_labels"
-        interactive={false}
-        applyToClusters
-        layout={{
-          "text-field": ["get", "point_count_abbreviated"],
-          "text-size": 12,
-          "text-offset": [0, 0.1],
-          "text-font": ["Open Sans Bold"],
-        }}
-        paint={{
-          "text-color": "#222222",
-        }}
-      />
-
-      <SymbolLayer
         id="event_points"
         applyToClusters={false}
         hoverCursor="pointer"
         layout={{
+          // One symbol = balloon + title: icon and text are placed as a
+          // unit against the shared index, so no title floats without
+          // its pin. The balloon registers its box (nothing below it in
+          // the style may overlap it) but never hides itself.
           "icon-image": [
             "match",
             ["get", "kind"],
@@ -716,36 +828,41 @@
           "icon-size": 1.0,
           "icon-allow-overlap": true,
           "icon-anchor": "bottom",
-        }}
-      ></SymbolLayer>
-
-      <!-- Short place title on the pin: a white pill (nine-patch image)
-           stretched around the text via icon-text-fit, sitting just under
-           the balloon tip (icon-anchor bottom puts the tip on the anchor;
-           text-anchor top hangs the pill below it), so each pin evokes its
-           venue. Pins without a known place carry no label property and are
-           filtered out. -->
-      <SymbolLayer
-        id="event_labels"
-        interactive={false}
-        applyToClusters={false}
-        filter={["has", "label"]}
-        layout={{
-          "icon-image": LABEL_BACKGROUND_IMAGE,
-          "icon-text-fit": "both",
-          "icon-text-fit-padding": [1, 3, 1, 3],
+          // Placement sorts by this key ascending: the southern pin is
+          // placed first and keeps its title when two close titles
+          // collide — a label under the southern pin reads as belonging
+          // to neither pin; under the southern one it reads right.
+          "symbol-sort-key": ["get", "lat"],
           "text-field": ["get", "label"],
           "text-font": ["Open Sans Bold"],
           "text-size": 10,
           "text-anchor": "top",
           "text-offset": [0, 0.15],
-          "text-allow-overlap": true,
-          "icon-allow-overlap": true,
+          "text-allow-overlap": false,
+          "text-optional": true,
         }}
         paint={{
           "text-color": "#000000",
         }}
       ></SymbolLayer>
+
+      <!-- Topmost symbol layer: placed first in the collision walk, so
+           the count inside a cluster beats every balloon and emoji. -->
+      <SymbolLayer
+        id="cluster_labels"
+        interactive={false}
+        applyToClusters
+        layout={{
+          "text-field": ["get", "point_count_abbreviated"],
+          "text-size": 12,
+          "text-offset": [0, 0.1],
+          "text-font": ["Open Sans Bold"],
+          "text-allow-overlap": false,
+        }}
+        paint={{
+          "text-color": "#222222",
+        }}
+      />
     </GeoJSON>
 
     <!-- Manual popup driven by selectedPin: opens on pin clicks (handled in
@@ -768,6 +885,24 @@
           dateRange={filters.range}
           day={currentDay}
           onclose={() => (popupOpen = false)}
+        />
+      {/snippet}
+    </Popup>
+    <!-- Place popup: driven by selectedPlace, same manual-popup pattern as
+         the event popup -->
+    <Popup
+      openOn="manual"
+      closeButton={false}
+      maxWidth="none"
+      bind:open={placePopupOpen}
+      lngLat={selectedPlace
+        ? [selectedPlace.loc.lon, selectedPlace.loc.lat]
+        : undefined}
+    >
+      {#snippet children()}
+        <PlacePopup
+          place={selectedPlace ?? undefined}
+          onclose={() => (placePopupOpen = false)}
         />
       {/snippet}
     </Popup>

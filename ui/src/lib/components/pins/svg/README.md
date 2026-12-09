@@ -5,15 +5,21 @@ black hairline border and a colored glyph. All pins share one balloon shape
 and differ only by a glyph color. Rendered on the map by `MapView.svelte` as
 MapLibre images (`pin-<kind>`).
 
+A second, much quieter family covers the **permanent places** (ADR 0016):
+raw emoji markers (`place-<kind>`), no tail, no circle, no paper — just the
+system emoji drawn to a canvas so MapLibre can register it as an image.
+Fame scales the size and gates the zoom tier.
+
 ## Files
 
 | File                                  | Role                                                                                                                                            |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PinShape.ts`                         | Shared balloon path, `PIN_VIEWBOX`, `PIN_PIXEL_RATIO`, `createPinSVG(color, glyph)` — white fill, `#111` 2px border, `color` is the glyph color |
 | `DefaultPinSVG.ts` … `PartyPinSVG.ts` | One file per kind; each returns `createPinSVG(color, glyphMarkup)` — glyph in the kind color, detail shapes in white                            |
+| `PlacePinEmoji.ts`                    | Place markers as raw emoji: `createPlacePinEmoji(emoji)` renders to canvas → PNG data URL, `placeEmojis()` per-kind map, `PLACE_PIXEL_RATIO`    |
 | `LabelBackground.ts`                  | White bordered nine-patch pill stretched around the pin's place label (ADR 0008)                                                                |
-| `index.ts`                            | `PIN_COLORS` palette, `pinSVGs` registry, re-exports `PIN_PIXEL_RATIO`                                                                          |
-| `MapView.svelte`                      | Loads blobs as `Image`s → `map.addImage('pin-' + name, img, { pixelRatio: 2 })`; maps `kind` → image in the `icon-image` `match` expression     |
+| `index.ts`                            | `PIN_COLORS` palette, `pinSVGs` + `placeSVGs` registries, re-exports `PIN_PIXEL_RATIO` / `PLACE_PIXEL_RATIO`                                    |
+| `MapView.svelte`                      | Loads blobs as `Image`s → `map.addImage('pin-' + name, …)` and `map.addImage('place-' + name, …)`; maps `kind` → image per layer                |
 
 ## Shape geometry (PinShape.ts)
 
@@ -57,10 +63,26 @@ in `pinSVGs` + `match` arm in `MapView.svelte` (`'xxx', 'pin-xxx'`).
 
 ## Retina crispness
 
-SVGs carry `width`/`height` at 2× the viewBox (`PIN_PIXEL_RATIO = 2`) and are
-registered with `map.addImage(..., { pixelRatio: PIN_PIXEL_RATIO })`. If you
-change `PIN_VIEWBOX` or the ratio, both sides must stay in sync or pins render
-blurry or mis-sized.
+SVGs carry `width`/`height` at 2× the viewBox (`PIN_PIXEL_RATIO = 2`,
+`PLACE_PIXEL_RATIO = 2`) and are registered with
+`map.addImage(..., { pixelRatio: … })`. If you change a viewbox or a ratio,
+both sides must stay in sync or pins render blurry or mis-sized.
+
+## Place markers (PlacePinEmoji.ts)
+
+- No SVG at all: the marker IS the emoji — 📍 museum 🗿 culture 🏛️
+  leisure 📍 nature 🌳 heritage ⛪, unknown kinds fall back to 📍.
+- `createPlacePinEmoji` draws the glyph on a 44×44 canvas (22 px display ×
+  `PLACE_PIXEL_RATIO` 2) with the system emoji font and returns a PNG data
+  URL; `MapView.svelte` registers those as `place-<name>` images on load.
+- Must stay client-side: canvas needs the DOM, so nothing renders at
+  module import (SSR safety).
+- Fame (1-5) scales the marker and gates its zoom: one symbol layer per
+  tier in `MapView.svelte` (`place_fame_<n>`, sizes 0.55 → 1.4, street
+  level → city level). The images themselves are shared across tiers.
+- Adding a place kind: new creator in `PlacePinSVG.ts` + entry in
+  `placeSVGs` + `match` arm in the `place_points` layer in `MapView.svelte`.
+  The `default` entry (plain dot) covers unknown kinds and needs no arm.
 
 ## Previewing the pins locally
 

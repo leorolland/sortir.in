@@ -23,12 +23,20 @@ func NewPBClient(baseURL string) *pbClient {
 }
 
 func (c *pbClient) SaveEvents(events []application.Event, city string) error {
-	jsonData, err := json.Marshal(events)
+	return c.put("/api/events", events, city)
+}
+
+func (c *pbClient) SavePlaces(places []application.Place) error {
+	return c.put("/api/places", places, "")
+}
+
+func (c *pbClient) put(path string, payload any, city string) error {
+	jsonData, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	endpoint := fmt.Sprintf("%s/api/events", c.baseURL)
+	endpoint := fmt.Sprintf("%s%s", c.baseURL, path)
 	if city != "" {
 		endpoint += "?city=" + url.QueryEscape(city)
 	}
